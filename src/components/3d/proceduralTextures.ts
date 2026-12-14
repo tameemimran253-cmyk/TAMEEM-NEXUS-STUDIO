@@ -505,3 +505,361 @@ export function createContactShadowTexture(): THREE.CanvasTexture {
   texture.needsUpdate = true;
   return texture;
 }
+
+/**
+ * Generates an editorial workstation / live code & studio preview display texture for the 3D Laptop.
+ */
+export function createLaptopScreenTexture(maxAnisotropy: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 640;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = '#11100F';
+  ctx.fillRect(0, 0, 1024, 640);
+
+  // Top bar
+  ctx.fillStyle = '#1A1816';
+  ctx.fillRect(0, 0, 1024, 44);
+  ['#F15A35', '#B69A78', '#EAE3D8'].forEach((col, i) => {
+    ctx.beginPath();
+    ctx.arc(28 + i * 20, 22, 5, 0, Math.PI * 2);
+    ctx.fillStyle = col;
+    ctx.fill();
+  });
+  ctx.fillStyle = '#B69A78';
+  ctx.font = '500 14px "JetBrains Mono", monospace';
+  ctx.fillText('TAMEEM NEXUS STUDIO — ENGINEERING WORKSPACE', 108, 27);
+
+  // Left Code Editor Pane
+  ctx.fillStyle = '#151412';
+  ctx.fillRect(20, 62, 510, 554);
+  ctx.strokeStyle = 'rgba(182, 154, 120, 0.2)';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(20, 62, 510, 554);
+
+  const codeLines = [
+    { t: 'export class NexusExhibitionStage {', c: '#F15A35' },
+    { t: '  private renderer: THREE.WebGLRenderer;', c: '#B69A78' },
+    { t: '  private environment = "RoomEnvironment";', c: '#EAE3D8' },
+    { t: '', c: '#EAE3D8' },
+    { t: '  composeSpatialWorld(viewport: Metrics) {', c: '#F5F1E9' },
+    { t: '    this.mountSmartphoneCore({ scale: 1.0 });', c: '#D6CFC4' },
+    { t: '    this.mountMotherboard({ interactive: true });', c: '#D6CFC4' },
+    { t: '    this.mountNeuralLattice({ nodes: 36 });', c: '#D6CFC4' },
+    { t: '    this.syncScrollChoreography(8);', c: '#F15A35' },
+    { t: '  }', c: '#F5F1E9' },
+    { t: '', c: '#EAE3D8' },
+    { t: '  dampCameraFocus(target: Vector3, dt: number) {', c: '#F5F1E9' },
+    { t: '    return smoothDamp(this.camera, target, dt);', c: '#B69A78' },
+    { t: '  }', c: '#F5F1E9' },
+    { t: '}', c: '#F15A35' },
+  ];
+
+  codeLines.forEach((line, idx) => {
+    const y = 104 + idx * 32;
+    ctx.fillStyle = '#5E574E';
+    ctx.font = '400 14px "JetBrains Mono", monospace';
+    ctx.fillText(String(idx + 1).padStart(2, '0'), 36, y);
+    ctx.fillStyle = line.c;
+    ctx.font = '500 15px "JetBrains Mono", monospace';
+    ctx.fillText(line.t, 74, y);
+  });
+
+  // Right Live Interactive Preview Pane
+  drawRoundedRect(ctx, 552, 62, 452, 330, 14);
+  ctx.fillStyle = '#F5F1E9';
+  ctx.fill();
+
+  ctx.fillStyle = '#8A6F50';
+  ctx.font = '500 14px "JetBrains Mono", monospace';
+  ctx.fillText('LIVE VIEWPORT PREVIEW', 580, 102);
+
+  ctx.fillStyle = '#171717';
+  ctx.font = '400 44px "DM Serif Display", Georgia, serif';
+  ctx.fillText('Future Digital', 580, 162);
+  ctx.fillText('Architecture.', 580, 210);
+
+  // Subtle geometric diagram in preview
+  ctx.strokeStyle = '#B69A78';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(886, 200, 62, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(886, 200, 34, 0, Math.PI * 2);
+  ctx.strokeStyle = '#F15A35';
+  ctx.stroke();
+
+  drawRoundedRect(ctx, 580, 250, 164, 42, 8);
+  ctx.fillStyle = '#171717';
+  ctx.fill();
+  ctx.fillStyle = '#F5F1E9';
+  ctx.font = '600 14px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('Explore Systems', 606, 276);
+
+  // Lower right telemetry bar panel
+  drawRoundedRect(ctx, 552, 412, 452, 204, 14);
+  ctx.fillStyle = '#191816';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(241, 90, 53, 0.35)';
+  ctx.stroke();
+
+  ctx.fillStyle = '#B69A78';
+  ctx.font = '500 13px "JetBrains Mono", monospace';
+  ctx.fillText('SYSTEM DISCIPLINES · REACT · THREE.JS · NODE', 578, 448);
+
+  const bars = [0.72, 0.88, 0.64, 0.94, 0.8, 0.91, 0.76, 0.86];
+  bars.forEach((h, i) => {
+    const bh = h * 110;
+    drawRoundedRect(ctx, 582 + i * 50, 584 - bh, 26, bh, 5);
+    ctx.fillStyle = i === 3 || i === 5 ? '#F15A35' : 'rgba(234, 227, 216, 0.28)';
+    ctx.fill();
+  });
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = Math.min(maxAnisotropy, 8);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Generates a realistic matte-black PCB texture with bronze/copper circuit traces and subtle orange signal buses.
+ */
+export function createMotherboardPCBTexture(maxAnisotropy: number): {
+  map: THREE.CanvasTexture;
+  emissiveMap: THREE.CanvasTexture;
+} {
+  const size = 1024;
+  const colorCanvas = document.createElement('canvas');
+  colorCanvas.width = size;
+  colorCanvas.height = size;
+  const cCtx = colorCanvas.getContext('2d')!;
+
+  const emCanvas = document.createElement('canvas');
+  emCanvas.width = size;
+  emCanvas.height = size;
+  const eCtx = emCanvas.getContext('2d')!;
+
+  // Matte obsidian charcoal solder mask base
+  cCtx.fillStyle = '#151514';
+  cCtx.fillRect(0, 0, size, size);
+
+  eCtx.fillStyle = '#000000';
+  eCtx.fillRect(0, 0, size, size);
+
+  // Subtle micro-grid silkscreen
+  cCtx.strokeStyle = 'rgba(182, 154, 120, 0.07)';
+  cCtx.lineWidth = 1;
+  for (let i = 0; i <= size; i += 32) {
+    cCtx.beginPath();
+    cCtx.moveTo(i, 0);
+    cCtx.lineTo(i, size);
+    cCtx.stroke();
+    cCtx.beginPath();
+    cCtx.moveTo(0, i);
+    cCtx.lineTo(size, i);
+    cCtx.stroke();
+  }
+
+  // Deterministic orthogonal + 45-degree PCB copper traces connecting CPU center to RAM, GPU, I/O, and VRM
+  const tracePaths: [number, number][][] = [
+    // CPU to RAM bus (right)
+    [[480, 410], [560, 410], [600, 370], [720, 370]],
+    [[480, 430], [570, 430], [610, 390], [720, 390]],
+    [[480, 450], [580, 450], [620, 410], [720, 410]],
+    [[480, 470], [580, 470], [620, 490], [720, 490]],
+    [[480, 490], [570, 490], [610, 520], [720, 520]],
+    // CPU to GPU PCIe lanes (downward)
+    [[370, 510], [370, 620], [340, 650], [340, 740]],
+    [[390, 510], [390, 620], [365, 650], [365, 740]],
+    [[410, 510], [410, 620], [390, 650], [390, 740]],
+    [[430, 510], [430, 620], [415, 650], [415, 740]],
+    [[450, 510], [450, 610], [480, 640], [480, 740]],
+    [[470, 510], [470, 600], [510, 640], [510, 740]],
+    // CPU to Top VRM power rails
+    [[360, 340], [360, 230], [320, 190], [320, 140]],
+    [[390, 340], [390, 230], [370, 190], [370, 140]],
+    [[420, 340], [420, 230], [440, 190], [440, 140]],
+    [[450, 340], [450, 230], [490, 190], [490, 140]],
+    // Left I/O bus
+    [[320, 390], [210, 390], [170, 350], [110, 350]],
+    [[320, 420], [200, 420], [160, 450], [110, 450]],
+    [[320, 450], [210, 450], [170, 500], [110, 500]],
+    // Chipset corner links
+    [[520, 520], [610, 610], [740, 610], [810, 680]],
+    [[540, 500], [630, 590], [760, 590], [840, 670]],
+    [[740, 720], [740, 820], [650, 880], [250, 880]],
+  ];
+
+  tracePaths.forEach((pts, idx) => {
+    const isSignalBus = idx % 3 === 0;
+    cCtx.strokeStyle = isSignalBus ? '#C99668' : '#73604B';
+    cCtx.lineWidth = isSignalBus ? 3.5 : 2;
+    cCtx.beginPath();
+    pts.forEach(([x, y], i) => (i === 0 ? cCtx.moveTo(x, y) : cCtx.lineTo(x, y)));
+    cCtx.stroke();
+
+    // Emissive glow on signal buses
+    if (isSignalBus) {
+      eCtx.strokeStyle = idx % 2 === 0 ? '#F15A35' : '#B69A78';
+      eCtx.lineWidth = 3.5;
+      eCtx.beginPath();
+      pts.forEach(([x, y], i) => (i === 0 ? eCtx.moveTo(x, y) : eCtx.lineTo(x, y)));
+      eCtx.stroke();
+    }
+
+    // Via solder pads at endpoints
+    const last = pts[pts.length - 1];
+    cCtx.beginPath();
+    cCtx.arc(last[0], last[1], 5, 0, Math.PI * 2);
+    cCtx.fillStyle = '#B69A78';
+    cCtx.fill();
+  });
+
+  // Silkscreen markings
+  cCtx.strokeStyle = 'rgba(234, 227, 216, 0.24)';
+  cCtx.lineWidth = 2;
+  cCtx.strokeRect(42, 42, size - 84, size - 84);
+
+  cCtx.fillStyle = 'rgba(234, 227, 216, 0.55)';
+  cCtx.font = '600 18px "JetBrains Mono", monospace';
+  cCtx.fillText('TNS-ARCHITECTURE // SYSTEM BOARD', 72, 956);
+  cCtx.fillStyle = '#B69A78';
+  cCtx.fillText('PCIe GEN5 · DDR5 · THERMAL BUS', 640, 956);
+
+  const map = new THREE.CanvasTexture(colorCanvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = Math.min(maxAnisotropy, 8);
+  map.needsUpdate = true;
+
+  const emissiveMap = new THREE.CanvasTexture(emCanvas);
+  emissiveMap.colorSpace = THREE.SRGBColorSpace;
+  emissiveMap.anisotropy = Math.min(maxAnisotropy, 4);
+  emissiveMap.needsUpdate = true;
+
+  return { map, emissiveMap };
+}
+
+/**
+ * Generates brushed metallic laser-etched markings for the central 3D CPU Processor IHS.
+ */
+export function createCPUHeatspreaderTexture(maxAnisotropy: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d')!;
+
+  const grad = ctx.createLinearGradient(0, 0, 512, 512);
+  grad.addColorStop(0, '#D4CCC0');
+  grad.addColorStop(0.5, '#AFA596');
+  grad.addColorStop(1, '#8A8072');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Brushed horizontal grain lines
+  ctx.strokeStyle = 'rgba(23, 23, 23, 0.06)';
+  ctx.lineWidth = 1;
+  for (let y = 0; y < 512; y += 3) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(512, y);
+    ctx.stroke();
+  }
+
+  // Etched border & pin-1 triangle
+  ctx.strokeStyle = 'rgba(23, 23, 23, 0.45)';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(36, 36, 440, 440);
+
+  ctx.fillStyle = '#F15A35';
+  ctx.beginPath();
+  ctx.moveTo(56, 456);
+  ctx.lineTo(96, 456);
+  ctx.lineTo(56, 416);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = '#171717';
+  ctx.font = '600 22px "JetBrains Mono", monospace';
+  ctx.fillText('TAMEEM NEXUS', 72, 165);
+  ctx.font = '400 54px "DM Serif Display", Georgia, serif';
+  ctx.fillText('NEXUS CORE', 72, 240);
+  ctx.font = '500 18px "JetBrains Mono", monospace';
+  ctx.fillStyle = '#3B3630';
+  ctx.fillText('ARCHITECTURAL COMPUTE DIE', 72, 295);
+  ctx.fillText('16-CORE · HIGH BANDWIDTH', 72, 330);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = Math.min(maxAnisotropy, 8);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Generates a translucent glass/holographic UI card texture for spatial floating panels.
+ */
+export function createGlassHUDTexture(
+  title: string,
+  subtitle: string,
+  accentHex: string,
+  maxAnisotropy: number
+): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 640;
+  canvas.height = 420;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.clearRect(0, 0, 640, 420);
+  drawRoundedRect(ctx, 12, 12, 616, 396, 26);
+  ctx.fillStyle = 'rgba(23, 22, 20, 0.72)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(245, 241, 233, 0.35)';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  // Top accent bar
+  ctx.fillStyle = accentHex;
+  ctx.fillRect(46, 46, 68, 5);
+
+  ctx.fillStyle = '#B69A78';
+  ctx.font = '500 16px "JetBrains Mono", monospace';
+  ctx.fillText(subtitle.toUpperCase(), 46, 86);
+
+  ctx.fillStyle = '#F5F1E9';
+  ctx.font = '400 42px "DM Serif Display", Georgia, serif';
+  ctx.fillText(title, 46, 144);
+
+  // Subtle signal waveform
+  ctx.strokeStyle = accentHex;
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  for (let x = 46; x <= 590; x += 12) {
+    const norm = (x - 46) / 544;
+    const y = 265 + Math.sin(norm * Math.PI * 4) * 32 + Math.cos(norm * Math.PI * 7) * 14;
+    if (x === 46) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  // Bottom hairline grid
+  ctx.strokeStyle = 'rgba(245, 241, 233, 0.16)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(46, 342);
+  ctx.lineTo(594, 342);
+  ctx.stroke();
+
+  ctx.fillStyle = '#EAE3D8';
+  ctx.font = '500 15px "JetBrains Mono", monospace';
+  ctx.fillText('SPATIAL INTERFACE · REAL-TIME WEBGL', 46, 376);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = Math.min(maxAnisotropy, 8);
+  tex.needsUpdate = true;
+  return tex;
+}
+

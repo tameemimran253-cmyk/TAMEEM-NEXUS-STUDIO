@@ -1,11 +1,15 @@
 import React, { useState } from 'react';
-import { ArrowUpRight, Check, Play, Layers } from 'lucide-react';
+import { ArrowUpRight, Check, Play, Layers, X } from 'lucide-react';
 import {
   primaryServicesShowcase,
   unavailableServicesList,
 } from '../data/studioData';
 import { servicesDataFull, ServiceData } from '../data/servicesPricingData';
-import { ActiveServiceKey, ServiceShowcase3D } from './3d/ServiceShowcase3D';
+import {
+  ActiveServiceKey,
+  ServiceShowcase3D,
+  WorkstationPreviewSelection,
+} from './3d/ServiceShowcase3D';
 
 interface ServicesSectionProps {
   activeServiceId?: ActiveServiceKey;
@@ -23,10 +27,12 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({
   onStartEnquiryWithService,
 }) => {
   const [internalActive, setInternalActive] = useState<ActiveServiceKey>('web-dev');
+  const [selectedPreview, setSelectedPreview] = useState<WorkstationPreviewSelection | null>(null);
   const currentId: ActiveServiceKey = activeServiceId ?? internalActive;
 
   const setCurrent = (id: ActiveServiceKey) => {
     setInternalActive(id);
+    setSelectedPreview(null);
     onActiveServiceChange?.(id);
   };
 
@@ -37,14 +43,14 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({
   return (
     <section
       id="services"
-      className="relative py-24 md:py-32 px-6 md:px-12 bg-[#EAE3D8] text-[#171717] border-y border-[#171717]/10"
+      className="relative py-24 md:py-32 px-4 sm:px-6 md:px-12 bg-[#EAE3D8] text-[#171717] border-y border-[#171717]/10"
     >
       <div className="max-w-7xl mx-auto space-y-16">
         {/* Editorial Section Header */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end pb-10 border-b border-[#171717]/12">
           <div className="lg:col-span-7 space-y-4">
             <p className="text-xs font-mono-code tracking-[0.2em] uppercase text-[#8A6F50]">
-              Studio Capabilities
+              Scene 06 · Studio Capabilities &amp; 3D Workstation
             </p>
             <h2 className="font-editorial text-4xl sm:text-5xl md:text-6xl text-[#171717] leading-[1.06] tracking-tight">
               Interactive Engineering Across Four Disciplines.
@@ -52,7 +58,7 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({
           </div>
           <div className="lg:col-span-5">
             <p className="text-base text-[#4A453E] leading-relaxed">
-              Select a capability below to inspect its real-time 3D architectural model, technical deliverables, and transparent scope options.
+              Select a capability below—or click directly on any floating monitor, laptop, or device screen in the 3D workstation—to inspect deliverables and scope options.
             </p>
           </div>
         </div>
@@ -125,15 +131,38 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({
           {/* Right Column: Real-Time 3D Visual Viewport + Detail Spec Sheet */}
           <div className="lg:col-span-7 flex flex-col rounded-2xl overflow-hidden border border-[#171717]/12 bg-[#F5F1E9]">
             {/* 3D Interactive Stage */}
-            <div className="relative h-[320px] sm:h-[380px] lg:h-[420px] w-full bg-[#EAE3D8] border-b border-[#171717]/10">
-              <ServiceShowcase3D activeService={currentId} />
+            <div className="relative h-[340px] sm:h-[400px] lg:h-[440px] w-full bg-[#EAE3D8] border-b border-[#171717]/10">
+              <ServiceShowcase3D
+                activeService={currentId}
+                onSelectPreview={(preview) => setSelectedPreview(preview)}
+              />
               <div className="absolute bottom-4 left-5 right-5 flex items-center justify-between pointer-events-none text-xs font-mono-code text-[#57524A]">
                 <span>
                   {activeService.number} · {activeService.title}
                 </span>
-                <span className="hidden sm:inline">Move cursor to inspect 3D composition</span>
+                <span className="hidden sm:inline">Click 3D devices to bring forward</span>
               </div>
             </div>
+
+            {selectedPreview && (
+              <div className="px-6 py-3.5 bg-[#171717] text-[#F5F1E9] flex items-start justify-between gap-4 border-b border-[#171717]/10">
+                <div>
+                  <p className="text-[11px] font-mono-code uppercase tracking-wider text-[#F15A35]">
+                    Focused 3D Preview · Demo Interface
+                  </p>
+                  <p className="text-sm font-medium mt-0.5">{selectedPreview.label}</p>
+                  <p className="text-xs text-[#CFC6B8] mt-0.5">{selectedPreview.summary}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedPreview(null)}
+                  aria-label="Clear focused 3D preview"
+                  className="p-1.5 rounded-lg text-[#B69A78] hover:text-[#F5F1E9] cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            )}
 
             {/* Active Service Detailed Breakdown */}
             <div id={`service-detail-${activeService.id}`} className="p-6 sm:p-8 flex-1 flex flex-col justify-between gap-6">

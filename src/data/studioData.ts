@@ -66,7 +66,7 @@ export const studioInfo = {
   email: 'tameemimran253@gmail.com',
   heroHeadlineLine1: 'TAMEEM',
   heroHeadlineLine2: 'NEXUS STUDIO',
-  heroSupportingHeadline: 'WE CREATE DIGITAL EXPERIENCES THAT MOVE IDEAS FORWARD.',
+  heroSupportingHeadline: 'WE BUILD THE FUTURE OF DIGITAL EXPERIENCES.',
   heroDescription:
     'Web development, intelligent applications, software automation, and AI-powered experiences.',
   aboutTitle: 'A NEW PERSPECTIVE ON DIGITAL CREATION.',

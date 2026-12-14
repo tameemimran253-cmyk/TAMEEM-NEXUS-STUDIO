@@ -13,7 +13,12 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { Navbar } from './components/Navbar';
 import { CustomCursor } from './components/CustomCursor';
 import { IntroLoader } from './components/IntroLoader';
-import { HeroExhibition3D } from './components/3d/HeroExhibition3D';
+import { Hero3DWorld } from './components/3d/Hero3DWorld';
+import { MotherboardScene } from './components/3d/MotherboardScene';
+import { NeuralNetworkScene } from './components/3d/NeuralNetworkScene';
+import { AutomationScene } from './components/3d/AutomationScene';
+import { DigitalDeviceGallery } from './components/3d/DigitalDeviceGallery';
+import { ScrollSceneController } from './components/3d/ScrollSceneController';
 import { ActiveServiceKey } from './components/3d/ServiceShowcase3D';
 import { PortfolioSection } from './components/PortfolioSection';
 import { ServicesSection } from './components/ServicesSection';
@@ -41,12 +46,13 @@ import { servicesDataFull, ServiceData } from './data/servicesPricingData';
 gsap.registerPlugin(ScrollTrigger);
 
 function MainStudioExperience() {
-  const { user, authModalOpen, setAuthModalOpen } = useAuth();
+  const { user, authModalOpen, setAuthModalOpen, setNexusChatOpen } = useAuth();
 
   const [introLoading, setIntroLoading] = useState(true);
   const [selectedCard, setSelectedCard] = useState<ExhibitionCardSpec | null>(null);
   const [hoveredCard, setHoveredCard] = useState<ExhibitionCardSpec | null>(null);
   const [dockExpanded, setDockExpanded] = useState(true);
+  const [heroScrollUIProgress, setHeroScrollUIProgress] = useState(0);
 
   const [activeServiceId, setActiveServiceId] = useState<ActiveServiceKey>('web-dev');
   const [preselectedEnquiryType, setPreselectedEnquiryType] = useState<string>('Web Development');
@@ -64,15 +70,24 @@ function MainStudioExperience() {
   const heroTrackRef = useRef<HTMLDivElement>(null);
   const scrollProgressRef = useRef<number>(0);
 
-  // Track scroll choreography progress through the Hero Exhibition
+  // Track continuous scroll choreography progress through Scenes 01 & 02 (Hero 3D World)
   useEffect(() => {
+    let lastReported = -1;
     const updateScroll = () => {
       const track = heroTrackRef.current;
       if (!track) return;
       const rect = track.getBoundingClientRect();
       const scrollable = Math.max(1, track.offsetHeight - window.innerHeight);
       const raw = -rect.top / scrollable;
-      scrollProgressRef.current = Math.max(0, Math.min(1, raw));
+      const clamped = Math.max(0, Math.min(1, raw));
+      scrollProgressRef.current = clamped;
+
+      // Throttle React state updates to avoid re-rendering on every pixel
+      const stepped = Math.round(clamped * 20) / 20;
+      if (stepped !== lastReported) {
+        lastReported = stepped;
+        setHeroScrollUIProgress(stepped);
+      }
     };
 
     window.addEventListener('scroll', updateScroll, { passive: true });
@@ -94,11 +109,11 @@ function MainStudioExperience() {
       reveals.forEach((el) => {
         gsap.fromTo(
           el,
-          { opacity: 0, y: 24 },
+          { opacity: 0, y: 22 },
           {
             opacity: 1,
             y: 0,
-            duration: 0.72,
+            duration: 0.7,
             ease: 'power2.out',
             scrollTrigger: {
               trigger: el,
@@ -114,6 +129,14 @@ function MainStudioExperience() {
   }, [introLoading]);
 
   const scrollToSection = (id: string) => {
+    if (id === 'hero-devices') {
+      const hero = heroTrackRef.current;
+      if (hero) {
+        const targetTop = hero.offsetTop + Math.max(0, hero.offsetHeight - window.innerHeight) * 0.72;
+        window.scrollTo({ top: targetTop, behavior: 'smooth' });
+      }
+      return;
+    }
     const el = document.getElementById(id);
     if (el) {
       el.scrollIntoView({ behavior: 'smooth' });
@@ -148,6 +171,8 @@ function MainStudioExperience() {
     setIsContactModalOpen(true);
   };
 
+  const isScene02Active = heroScrollUIProgress >= 0.45;
+
   return (
     <div
       ref={mainRef}
@@ -162,20 +187,26 @@ function MainStudioExperience() {
       {/* Minimal 3-Zone Top Navigation */}
       <Navbar onStartProject={() => scrollToSection('contact')} />
 
+      {/* 8-Scene Scroll Storytelling Chapter Controller */}
+      <ScrollSceneController
+        heroProgress={heroScrollUIProgress}
+        onNavigateChapter={(id) => scrollToSection(id)}
+      />
+
       {/* =====================================================================
-          1. HERO — FULL-SCREEN INTERACTIVE 3D DIGITAL PRODUCT EXHIBITION
-             Scroll track allows the 3D smartphone & floating cards to transition
-             gracefully through spatial compositions before entering Portfolio.
+          SCENE 01 — INTRODUCTION & SCENE 02 — DIGITAL DEVICES
+          Full-Screen Real-Time 3D Digital Exhibition with Smartphone, Laptop,
+          Glass UI Panels, Clickable Cards, Light Rings & Instanced Particles.
          ===================================================================== */}
       <section
         id="hero"
         ref={heroTrackRef}
-        className="relative h-[145vh] bg-[#F5F1E9]"
+        className="relative h-[175vh] bg-[#F5F1E9]"
       >
         <div className="sticky top-0 h-screen w-full overflow-hidden">
-          {/* Interactive Real-Time 3D WebGL Exhibition Canvas */}
+          {/* Interactive Real-Time 3D WebGL World */}
           <div className="absolute inset-0 z-0">
-            <HeroExhibition3D
+            <Hero3DWorld
               selectedCardId={selectedCard?.id || null}
               onSelectCard={(card) => setSelectedCard(card)}
               onHoverCard={(card) => setHoveredCard(card)}
@@ -183,12 +214,14 @@ function MainStudioExperience() {
             />
           </div>
 
-          {/* Left Editorial Typography & CTAs (pointer-events-none wrapper preserves 3D canvas interactivity) */}
-          <div className="relative z-10 h-full max-w-7xl mx-auto px-6 md:px-12 pt-24 pb-28 flex flex-col justify-between pointer-events-none">
-            <div className="max-w-xl space-y-6 my-auto">
-              <div className="space-y-3">
-                <p className="text-xs font-mono-code tracking-[0.22em] uppercase text-[#8A6F50]">
-                  Interactive 3D Digital Studio · {studioInfo.location}
+          {/* Left Editorial Typography & CTAs (pointer-events-none preserves 3D raycasting) */}
+          <div className="relative z-10 h-full max-w-7xl mx-auto px-4 sm:px-6 md:px-12 pt-24 pb-28 flex flex-col justify-between pointer-events-none">
+            <div className="max-w-xl space-y-5 my-auto">
+              <div className="space-y-2.5">
+                <p className="text-[11px] sm:text-xs font-mono-code tracking-[0.22em] uppercase text-[#8A6F50]">
+                  {isScene02Active
+                    ? 'Scene 02 · Digital Devices & Spatial Workstations'
+                    : `Scene 01 · Interactive 3D Exhibition · ${studioInfo.location}`}
                 </p>
 
                 <h1 className="font-editorial text-5xl sm:text-6xl md:text-7xl lg:text-[5.25rem] text-[#171717] leading-[0.95] tracking-[-0.02em]">
@@ -197,7 +230,7 @@ function MainStudioExperience() {
                 </h1>
               </div>
 
-              <div className="space-y-3 max-w-md bg-[#F5F1E9]/88 p-4 sm:p-0 sm:bg-transparent rounded-xl">
+              <div className="space-y-3 max-w-md bg-[#F5F1E9]/90 p-4 sm:p-0 sm:bg-transparent rounded-xl">
                 <p className="text-xs sm:text-sm font-semibold tracking-[0.08em] uppercase text-[#171717]">
                   {studioInfo.heroSupportingHeadline}
                 </p>
@@ -210,8 +243,8 @@ function MainStudioExperience() {
               <div className="flex flex-wrap items-center gap-3 pt-1 pointer-events-auto">
                 <button
                   type="button"
-                  onClick={() => scrollToSection('work')}
-                  className="px-6 py-3 rounded-lg bg-[#171717] text-[#F5F1E9] hover:bg-[#F15A35] text-xs font-medium tracking-[0.12em] uppercase transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
+                  onClick={() => scrollToSection('hardware-3d')}
+                  className="px-6 py-3 min-h-[44px] rounded-lg bg-[#171717] text-[#F5F1E9] hover:bg-[#F15A35] text-xs font-medium tracking-[0.12em] uppercase transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <span>EXPLORE OUR WORK</span>
                   <ArrowUpRight className="w-4 h-4" />
@@ -220,7 +253,7 @@ function MainStudioExperience() {
                 <button
                   type="button"
                   onClick={() => scrollToSection('contact')}
-                  className="px-6 py-3 rounded-lg border border-[#171717]/25 bg-[#F5F1E9]/92 text-[#171717] hover:border-[#F15A35] hover:text-[#F15A35] text-xs font-medium tracking-[0.12em] uppercase transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="px-6 py-3 min-h-[44px] rounded-lg border border-[#171717]/25 bg-[#F5F1E9]/94 text-[#171717] hover:border-[#F15A35] hover:text-[#F15A35] text-xs font-medium tracking-[0.12em] uppercase transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   START A PROJECT
                 </button>
@@ -248,7 +281,7 @@ function MainStudioExperience() {
                   type="button"
                   onClick={() => setSelectedCard(null)}
                   aria-label="Return card to 3D orbit"
-                  className="p-1.5 rounded-lg text-[#B69A78] hover:text-[#F5F1E9] hover:bg-[#F5F1E9]/10 transition-colors cursor-pointer"
+                  className="p-2 rounded-lg text-[#B69A78] hover:text-[#F5F1E9] hover:bg-[#F5F1E9]/10 transition-colors cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -271,7 +304,7 @@ function MainStudioExperience() {
                 <button
                   type="button"
                   onClick={() => handleExploreServiceFromCard(selectedCard)}
-                  className="flex-1 py-2.5 px-4 rounded-lg bg-[#F15A35] text-[#FFFFFF] hover:bg-[#d94d2b] text-xs font-medium transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="flex-1 py-2.5 px-4 min-h-[44px] rounded-lg bg-[#F15A35] text-[#FFFFFF] hover:bg-[#d94d2b] text-xs font-medium transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <span>{selectedCard.ctaLabel}</span>
                   <ArrowUpRight className="w-3.5 h-3.5" />
@@ -280,7 +313,7 @@ function MainStudioExperience() {
                   type="button"
                   onClick={() => setSelectedCard(null)}
                   aria-label="Reset 3D view"
-                  className="p-2.5 rounded-lg border border-[#F5F1E9]/20 text-[#EAE3D8] hover:border-[#F5F1E9] transition-colors cursor-pointer"
+                  className="p-2.5 min-w-[44px] min-h-[44px] rounded-lg border border-[#F5F1E9]/20 text-[#EAE3D8] hover:border-[#F5F1E9] transition-colors flex items-center justify-center cursor-pointer"
                 >
                   <RotateCcw className="w-4 h-4" />
                 </button>
@@ -289,7 +322,7 @@ function MainStudioExperience() {
           )}
 
           {/* Collapsible Bottom 3D Exhibition Dock (Zero mid-viewport occlusion) */}
-          <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 w-[min(860px,92vw)] flex flex-col items-center pointer-events-none">
+          <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 w-[min(860px,94vw)] flex flex-col items-center pointer-events-none">
             <button
               type="button"
               onClick={() => setDockExpanded((prev) => !prev)}
@@ -318,10 +351,8 @@ function MainStudioExperience() {
                       <button
                         key={card.id}
                         type="button"
-                        onClick={() =>
-                          setSelectedCard(isSelected ? null : card)
-                        }
-                        className={`px-3 py-1.5 rounded-lg text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        onClick={() => setSelectedCard(isSelected ? null : card)}
+                        className={`px-3 py-2 min-h-[38px] rounded-lg text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                           isSelected
                             ? 'bg-[#F15A35] text-[#FFFFFF] font-medium'
                             : isHovered
@@ -352,12 +383,30 @@ function MainStudioExperience() {
       </section>
 
       {/* =====================================================================
-          2. PORTFOLIO — EDITORIAL DEMO CONCEPTS
+          SCENE 03 — HARDWARE TECHNOLOGY (Interactive 3D Motherboard & CPU)
          ===================================================================== */}
-      <PortfolioSection onSelectProject={(p) => setSelectedProject(p)} />
+      <MotherboardScene />
 
       {/* =====================================================================
-          3. SERVICES — 3D INTERACTIVE SHOWCASE + UNAVAILABLE DISCIPLINES
+          SCENE 04 — ARTIFICIAL INTELLIGENCE (3D Neural Network / NEXUS AI)
+         ===================================================================== */}
+      <NeuralNetworkScene
+        onLaunchNexusAI={() => setNexusChatOpen(true)}
+        onExploreAIServices={() => {
+          setActiveServiceId('ai-solutions');
+          scrollToSection('services');
+        }}
+      />
+
+      {/* =====================================================================
+          SCENE 05 — AUTOMATION (Spatial 3D Software Automation Workflow)
+         ===================================================================== */}
+      <AutomationScene
+        onStartAutomationEnquiry={() => handleStartEnquiryWithService('Software Automation')}
+      />
+
+      {/* =====================================================================
+          SCENE 06 — SERVICES (3D Web/App Workstation + 4 Services + Unavailable)
          ===================================================================== */}
       <ServicesSection
         activeServiceId={activeServiceId}
@@ -368,22 +417,28 @@ function MainStudioExperience() {
       />
 
       {/* =====================================================================
-          4. ABOUT THE STUDIO — DARK CHARCOAL CONTRAST SECTION
+          PREMIUM 3D OBJECT GALLERY (Independent Objects A – H)
          ===================================================================== */}
-      <AboutStudioSection onStartProject={() => scrollToSection('contact')} />
+      <DigitalDeviceGallery />
 
       {/* =====================================================================
-          5. PROCESS — 01 DISCOVER THROUGH 05 DELIVERY
+          EDITORIAL DEMO CONCEPT PORTFOLIO
          ===================================================================== */}
+      <PortfolioSection onSelectProject={(p) => setSelectedProject(p)} />
+
+      {/* =====================================================================
+          SCENE 07 — STUDIO (About The Studio + 5-Stage Process)
+         ===================================================================== */}
+      <AboutStudioSection onStartProject={() => scrollToSection('contact')} />
       <ProcessSection />
 
       {/* =====================================================================
-          6. CONTACT AND BACKEND-CONNECTED PROJECT ENQUIRY
+          SCENE 08 — CONTACT (Direct Channels + Honest Backend Project Enquiry)
          ===================================================================== */}
       <ContactSection preselectedProjectType={preselectedEnquiryType} />
 
       {/* =====================================================================
-          7. QUIET EDITORIAL FOOTER
+          QUIET EDITORIAL FOOTER
          ===================================================================== */}
       <footer className="bg-[#0B0B0B] text-[#F5F1E9] pt-16 pb-12 px-6 md:px-12 border-t border-[#F5F1E9]/10">
         <div className="max-w-7xl mx-auto space-y-12">
@@ -417,17 +472,17 @@ function MainStudioExperience() {
               </button>
               <button
                 type="button"
+                onClick={() => scrollToSection('object-gallery-3d')}
+                className="hover:text-[#F5F1E9] transition-colors cursor-pointer"
+              >
+                3D GALLERY
+              </button>
+              <button
+                type="button"
                 onClick={() => scrollToSection('studio')}
                 className="hover:text-[#F5F1E9] transition-colors cursor-pointer"
               >
                 STUDIO
-              </button>
-              <button
-                type="button"
-                onClick={() => scrollToSection('process')}
-                className="hover:text-[#F5F1E9] transition-colors cursor-pointer"
-              >
-                PROCESS
               </button>
               <button
                 type="button"

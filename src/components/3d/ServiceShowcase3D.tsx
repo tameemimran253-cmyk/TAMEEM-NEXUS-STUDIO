@@ -1,45 +1,80 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   createContactShadowTexture,
+  createGlassHUDTexture,
   createInterfaceCardTexture,
+  createLaptopScreenTexture,
   createPhoneScreenTexture,
 } from './proceduralTextures';
 import { buildHeroSmartphone, createRoundedRectShape } from './studioPrimitives';
+import {
+  buildDesktopMonitor,
+  buildFloatingLaptop,
+  buildGlassInterfacePanel,
+} from './builders/FloatingDevices';
+import {
+  addStudioLighting,
+  applyStudioEnvironment,
+  createAfterDrawPacer,
+  createStudioRenderer,
+  detectSoftwareWebGL,
+  disposeSceneResources,
+  getResponsiveCameraMetrics,
+  useViewportWebGLGate,
+} from './webglUtils';
 
 export type ActiveServiceKey = 'web-dev' | 'app-dev' | 'automation' | 'ai-solutions';
 
+export interface WorkstationPreviewSelection {
+  id: string;
+  label: string;
+  summary: string;
+}
+
 interface ServiceShowcase3DProps {
   activeService: ActiveServiceKey;
+  onSelectPreview?: (preview: WorkstationPreviewSelection | null) => void;
 }
 
-function detectSoftwareWebGL(): boolean {
-  try {
-    const canvas = document.createElement('canvas');
-    const gl = canvas.getContext('webgl2');
-    if (!gl) return true;
-    const ext = gl.getExtension('WEBGL_debug_renderer_info');
-    const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
-    const gpu = String(gl.getParameter(param) || '');
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
-    return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
-  } catch {
-    return true;
-  }
-}
+const _mouse = new THREE.Vector2();
+const _raycaster = new THREE.Raycaster();
+const _pulsePoint = new THREE.Vector3();
 
-export const ServiceShowcase3D: React.FC<ServiceShowcase3DProps> = ({ activeService }) => {
-  const containerRef = useRef<HTMLDivElement>(null);
+/**
+ * Upgraded Real-Time 3D Service Workstation & Capability Showcase:
+ * - Web Development: Floating 3D Workstation with desktop monitor, floating laptop,
+ *   browser preview card, and clickable layered design/code panes.
+ * - App Development: Multi-device floating 3D smartphones + companion glass UI screens.
+ * - Software Automation: Connected 3D workflow blocks & curved animated data conduits.
+ * - AI Agent Services: Faceted obsidian core, orbital rings, and floating conversational panels.
+ */
+export const ServiceShowcase3D: React.FC<ServiceShowcase3DProps> = ({
+  activeService,
+  onSelectPreview,
+}) => {
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const canvasHostRef = useRef<HTMLDivElement>(null);
+  const shouldMountWebGL = useViewportWebGLGate(wrapperRef, '420px 0px');
+
   const activeServiceRef = useRef<ActiveServiceKey>(activeService);
+  const onSelectPreviewRef = useRef(onSelectPreview);
+  const focusedPreviewIdRef = useRef<string | null>(null);
   const [fallbackMode, setFallbackMode] = useState(false);
 
   useEffect(() => {
     activeServiceRef.current = activeService;
+    focusedPreviewIdRef.current = null;
+    onSelectPreviewRef.current?.(null);
   }, [activeService]);
 
   useEffect(() => {
-    const container = containerRef.current;
+    onSelectPreviewRef.current = onSelectPreview;
+  }, [onSelectPreview]);
+
+  useEffect(() => {
+    if (!shouldMountWebGL) return;
+    const container = canvasHostRef.current;
     if (!container) return;
 
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -47,78 +82,38 @@ export const ServiceShowcase3D: React.FC<ServiceShowcase3DProps> = ({ activeServ
 
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({
-        antialias: !isSoftwareGl,
-        alpha: true,
-        powerPreference: 'high-performance',
-      });
+      renderer = createStudioRenderer(container, isSoftwareGl, true);
     } catch {
       setFallbackMode(true);
       return;
     }
 
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
-    renderer.shadowMap.enabled = !isSoftwareGl;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.setSize(container.clientWidth || 640, container.clientHeight || 480);
-
-    container.innerHTML = '';
-    container.appendChild(renderer.domElement);
-    renderer.domElement.style.display = 'block';
-    renderer.domElement.style.width = '100%';
-    renderer.domElement.style.height = '100%';
-
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0xeae3d8);
-    scene.fog = new THREE.FogExp2(0xeae3d8, 0.032);
+    scene.fog = new THREE.FogExp2(0xeae3d8, 0.03);
 
-    const camera = new THREE.PerspectiveCamera(
-      36,
-      (container.clientWidth || 640) / (container.clientHeight || 480),
-      0.1,
-      50
-    );
-    camera.position.set(0, 0.25, 6.8);
+    const w0 = container.clientWidth || 640;
+    const h0 = container.clientHeight || 420;
+    let metrics = getResponsiveCameraMetrics(w0);
 
-    const pmremGenerator = new THREE.PMREMGenerator(renderer);
-    const envRT = pmremGenerator.fromScene(new RoomEnvironment(), 0.04);
-    scene.environment = envRT.texture;
-    pmremGenerator.dispose();
+    const camera = new THREE.PerspectiveCamera(metrics.fov, w0 / h0, 0.1, 55);
+    camera.position.set(0, 0.25, 7.1 * metrics.distanceMultiplier);
 
-    // Gallery 3-point lighting
-    const hemi = new THREE.HemisphereLight(0xffffff, 0xcabca8, 1.05);
-    scene.add(hemi);
+    const envRT = applyStudioEnvironment(renderer, scene);
+    addStudioLighting(scene, 'light', isSoftwareGl);
 
-    const key = new THREE.DirectionalLight(0xfff4e4, 1.8);
-    key.position.set(4.5, 6.2, 5.2);
-    if (!isSoftwareGl) {
-      key.castShadow = true;
-      key.shadow.mapSize.set(1024, 1024);
-      key.shadow.bias = -0.0005;
-      key.shadow.normalBias = 0.02;
-    }
-    scene.add(key);
-
-    const rim = new THREE.DirectionalLight(0xf15a35, 0.55);
-    rim.position.set(-4.5, 2.5, -4.0);
-    scene.add(rim);
-
-    // Ground contact shadow
     const shadowTex = createContactShadowTexture();
     const shadowFloor = new THREE.Mesh(
-      new THREE.PlaneGeometry(5.2, 3.4),
+      new THREE.PlaneGeometry(5.6, 3.6),
       new THREE.MeshBasicMaterial({
         map: shadowTex,
         transparent: true,
-        opacity: 0.65,
+        opacity: 0.62,
         depthWrite: false,
       })
     );
     shadowFloor.rotation.x = -Math.PI / 2;
-    shadowFloor.position.set(0, -1.85, 0);
+    shadowFloor.position.set(0, -1.9, 0);
     scene.add(shadowFloor);
 
     const maxAniso = renderer.capabilities.getMaxAnisotropy();
@@ -127,8 +122,11 @@ export const ServiceShowcase3D: React.FC<ServiceShowcase3DProps> = ({ activeServ
     const texUI = createInterfaceCardTexture('card-ui', maxAniso);
     const texAI = createInterfaceCardTexture('card-ai', maxAniso);
     const texPhone = createPhoneScreenTexture(maxAniso);
+    const texLaptop = createLaptopScreenTexture(maxAniso);
+    const texGlassHud = createGlassHUDTexture('Design Tokens', 'Original Demo UI', '#F15A35', maxAniso);
 
-    // Shared PBR Materials
+    const ownedTextures = [shadowTex, texWeb, texCode, texUI, texAI, texPhone, texLaptop, texGlassHud];
+
     const charcoalMetal = new THREE.MeshPhysicalMaterial({
       color: 0x1b1a18,
       metalness: 0.85,
@@ -139,7 +137,7 @@ export const ServiceShowcase3D: React.FC<ServiceShowcase3DProps> = ({ activeServ
       color: 0xb69a78,
       metalness: 0.92,
       roughness: 0.22,
-      anisotropy: 0.7,
+      anisotropy: 0.75,
     });
     const ivoryMat = new THREE.MeshStandardMaterial({
       color: 0xf5f1e9,
@@ -154,94 +152,108 @@ export const ServiceShowcase3D: React.FC<ServiceShowcase3DProps> = ({ activeServ
       metalness: 0.35,
     });
 
+    const stageRoot = new THREE.Group();
+    stageRoot.scale.setScalar(metrics.stageScale);
+    scene.add(stageRoot);
+
+    const clickablePreviews: {
+      id: string;
+      service: ActiveServiceKey;
+      obj: THREE.Object3D;
+      basePos: THREE.Vector3;
+      meta: WorkstationPreviewSelection;
+    }[] = [];
+    const hitTargets: THREE.Object3D[] = [];
+    const invisibleMat = new THREE.MeshBasicMaterial({ visible: false });
+
+    const registerPreview = (
+      id: string,
+      service: ActiveServiceKey,
+      obj: THREE.Object3D,
+      hitSize: [number, number, number],
+      meta: WorkstationPreviewSelection
+    ) => {
+      const hit = new THREE.Mesh(new THREE.BoxGeometry(...hitSize), invisibleMat);
+      hit.layers.set(1);
+      hit.userData.previewId = id;
+      hit.userData.serviceKey = service;
+      obj.add(hit);
+      hitTargets.push(hit);
+      clickablePreviews.push({ id, service, obj, basePos: obj.position.clone(), meta });
+    };
+
     // =========================================================================
-    // 1. WEB DEVELOPMENT — Floating Desktop Browser + Layered UI Panes
+    // 1. WEB DEVELOPMENT — Floating 3D Workstation (Monitor + Laptop + Clickable Previews)
     // =========================================================================
     const webGroup = new THREE.Group();
-    const browserShape = createRoundedRectShape(3.45, 2.25, 0.14);
-    const browserChassis = new THREE.Mesh(
-      new THREE.ExtrudeGeometry(browserShape, {
-        depth: 0.09,
-        bevelEnabled: true,
-        bevelThickness: 0.02,
-        bevelSize: 0.02,
-        bevelSegments: 3,
-      }).center(),
-      charcoalMetal
-    );
-    browserChassis.castShadow = !isSoftwareGl;
-    webGroup.add(browserChassis);
+    const monitor = buildDesktopMonitor(texWeb, isSoftwareGl);
+    monitor.scale.setScalar(0.86);
+    monitor.position.set(-0.22, 0.08, -0.22);
+    webGroup.add(monitor);
+    registerPreview('web-monitor', 'web-dev', monitor, [3.1, 2.1, 0.45], {
+      id: 'web-monitor',
+      label: 'Desktop Browser Concept',
+      summary: 'Original responsive editorial web concept engineered for clarity, speed, and 3D depth.',
+    });
 
-    const browserScreen = new THREE.Mesh(
-      new THREE.PlaneGeometry(3.26, 2.06),
-      new THREE.MeshStandardMaterial({
-        map: texWeb,
-        roughness: 0.22,
-        metalness: 0.04,
-      })
-    );
-    browserScreen.position.z = 0.068;
-    webGroup.add(browserScreen);
+    const miniLaptop = buildFloatingLaptop(texLaptop, isSoftwareGl);
+    miniLaptop.scale.setScalar(0.56);
+    miniLaptop.position.set(1.68, -0.78, 0.52);
+    miniLaptop.rotation.set(0.16, -0.42, 0.02);
+    webGroup.add(miniLaptop);
+    registerPreview('web-laptop', 'web-dev', miniLaptop, [2.6, 1.8, 1.6], {
+      id: 'web-laptop',
+      label: 'Full-Stack Engineering Workspace',
+      summary: 'TypeScript frontend architecture paired with Express backend APIs and live deployment workflows.',
+    });
 
-    // Floating layered front UI code slab
-    const webSubPanel1 = new THREE.Mesh(
-      new THREE.BoxGeometry(1.45, 0.95, 0.045),
-      [
-        bronzeMetal,
-        bronzeMetal,
-        bronzeMetal,
-        bronzeMetal,
-        new THREE.MeshStandardMaterial({ map: texCode, roughness: 0.25 }),
-        charcoalMetal,
-      ]
-    );
-    webSubPanel1.position.set(1.42, -0.78, 0.58);
-    webSubPanel1.rotation.y = -0.22;
-    webGroup.add(webSubPanel1);
+    const webGlassCard = buildGlassInterfacePanel(texGlassHud, 1.48, 0.96, isSoftwareGl);
+    webGlassCard.position.set(-1.72, 0.95, 0.65);
+    webGlassCard.rotation.y = 0.28;
+    webGroup.add(webGlassCard);
+    registerPreview('web-tokens', 'web-dev', webGlassCard, [1.55, 1.05, 0.25], {
+      id: 'web-tokens',
+      label: 'Design System & UI Components',
+      summary: 'Modular typography, color hierarchy, and accessible interaction components built for scale.',
+    });
 
-    // Floating top-left typography token card
-    const webSubPanel2 = new THREE.Mesh(
-      new THREE.BoxGeometry(1.28, 0.84, 0.04),
-      [
-        bronzeMetal,
-        bronzeMetal,
-        bronzeMetal,
-        bronzeMetal,
-        new THREE.MeshStandardMaterial({ map: texUI, roughness: 0.28 }),
-        ivoryMat,
-      ]
-    );
-    webSubPanel2.position.set(-1.45, 0.85, 0.45);
-    webSubPanel2.rotation.y = 0.2;
-    webGroup.add(webSubPanel2);
-
-    scene.add(webGroup);
+    stageRoot.add(webGroup);
 
     // =========================================================================
-    // 2. APP DEVELOPMENT — Three Staggered Floating 3D Smartphone Screens
+    // 2. APP DEVELOPMENT — Three Staggered Smartphones + Companion Floating Screen
     // =========================================================================
     const appGroup = new THREE.Group();
     const mainPhone = buildHeroSmartphone(texPhone, isSoftwareGl);
-    mainPhone.scale.setScalar(0.84);
-    mainPhone.position.set(0, 0.05, 0.35);
+    mainPhone.scale.setScalar(0.82);
+    mainPhone.position.set(0, 0.04, 0.35);
     appGroup.add(mainPhone);
+    registerPreview('app-primary', 'app-dev', mainPhone, [1.7, 3.4, 0.4], {
+      id: 'app-primary',
+      label: 'Flagship Mobile App Screen',
+      summary: 'Original mobile product concept demonstrating dark OLED contrast and fluid gesture hierarchy.',
+    });
 
     const leftPhone = buildHeroSmartphone(texPhone, isSoftwareGl);
-    leftPhone.scale.setScalar(0.68);
-    leftPhone.position.set(-1.55, -0.15, -0.45);
+    leftPhone.scale.setScalar(0.66);
+    leftPhone.position.set(-1.62, -0.14, -0.42);
     leftPhone.rotation.set(0.06, 0.36, 0.07);
     appGroup.add(leftPhone);
+    registerPreview('app-secondary', 'app-dev', leftPhone, [1.7, 3.4, 0.4], {
+      id: 'app-secondary',
+      label: 'Cross-Platform iOS & Android Views',
+      summary: 'Shared component contracts across iOS and Android with offline-resilient cloud sync.',
+    });
 
     const rightPhone = buildHeroSmartphone(texPhone, isSoftwareGl);
-    rightPhone.scale.setScalar(0.68);
-    rightPhone.position.set(1.55, 0.18, -0.35);
+    rightPhone.scale.setScalar(0.66);
+    rightPhone.position.set(1.62, 0.16, -0.34);
     rightPhone.rotation.set(-0.05, -0.34, -0.06);
     appGroup.add(rightPhone);
 
-    scene.add(appGroup);
+    stageRoot.add(appGroup);
 
     // =========================================================================
-    // 3. SOFTWARE AUTOMATION — Connected 3D Workflow Nodes & Animated Data Pathways
+    // 3. SOFTWARE AUTOMATION — Connected Workflow Nodes & Animated Data Pathways
     // =========================================================================
     const autoGroup = new THREE.Group();
     const nodePositions = [
@@ -250,7 +262,6 @@ export const ServiceShowcase3D: React.FC<ServiceShowcase3DProps> = ({ activeServ
       new THREE.Vector3(-0.1, -0.78, 0.45),
       new THREE.Vector3(1.78, 0.08, 0.1),
     ];
-
     const nodeMaterials = [charcoalMetal, ivoryMat, bronzeMetal, charcoalMetal];
     const nodeGeo = new THREE.ExtrudeGeometry(createRoundedRectShape(0.82, 0.62, 0.12), {
       depth: 0.24,
@@ -266,30 +277,17 @@ export const ServiceShowcase3D: React.FC<ServiceShowcase3DProps> = ({ activeServ
       const body = new THREE.Mesh(nodeGeo, nodeMaterials[idx]);
       body.castShadow = !isSoftwareGl;
       nodeWrap.add(body);
-
-      // Machined status indicator strip on top of each node
       const strip = new THREE.Mesh(
         new THREE.BoxGeometry(0.32, 0.04, 0.04),
         idx === 0 || idx === 3 ? orangeMat : bronzeMetal
       );
       strip.position.set(0, 0.22, 0.15);
       nodeWrap.add(strip);
-
-      // Side connector ports
-      const portGeo = new THREE.CylinderGeometry(0.045, 0.045, 0.08, 16);
-      portGeo.rotateZ(Math.PI / 2);
-      const portL = new THREE.Mesh(portGeo, bronzeMetal);
-      portL.position.set(-0.44, 0, 0);
-      const portR = new THREE.Mesh(portGeo, bronzeMetal);
-      portR.position.set(0.44, 0, 0);
-      nodeWrap.add(portL, portR);
-
       nodeWrap.position.copy(pos);
       autoGroup.add(nodeWrap);
       nodeMeshes.push(nodeWrap);
     });
 
-    // Curved data conduits (TubeGeometry) + animated traveling pulses
     const conduitDefs: [number, number][] = [
       [0, 1],
       [0, 2],
@@ -306,38 +304,25 @@ export const ServiceShowcase3D: React.FC<ServiceShowcase3DProps> = ({ activeServ
       const mid = new THREE.Vector3().lerpVectors(a, b, 0.5);
       mid.z += cIdx % 2 === 0 ? 0.42 : -0.35;
       mid.y += cIdx % 2 === 0 ? 0.18 : -0.18;
-
       const curve = new THREE.CatmullRomCurve3([a, mid, b]);
       curves.push(curve);
-
-      const tube = new THREE.Mesh(
-        new THREE.TubeGeometry(curve, 36, 0.024, 10, false),
-        bronzeMetal
-      );
-      autoGroup.add(tube);
-
+      autoGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 32, 0.024, 10, false), bronzeMetal));
       const pulseMesh = new THREE.Mesh(pulseGeo, orangeMat);
       autoGroup.add(pulseMesh);
       pulses.push({ mesh: pulseMesh, curveIndex: cIdx, offset: cIdx * 0.27, speed: 0.42 + cIdx * 0.05 });
     });
 
-    scene.add(autoGroup);
+    stageRoot.add(autoGroup);
 
     // =========================================================================
     // 4. AI AGENT SERVICES — Faceted Core + Floating Conversational Panels
     // =========================================================================
     const aiGroup = new THREE.Group();
-
     const aiCoreGroup = new THREE.Group();
     const innerOct = new THREE.Mesh(new THREE.IcosahedronGeometry(0.62, 1), charcoalMetal);
     const outerCage = new THREE.Mesh(
       new THREE.IcosahedronGeometry(0.76, 1),
-      new THREE.MeshBasicMaterial({
-        color: 0xb69a78,
-        wireframe: true,
-        transparent: true,
-        opacity: 0.55,
-      })
+      new THREE.MeshBasicMaterial({ color: 0xb69a78, wireframe: true, transparent: true, opacity: 0.55 })
     );
     const orbitalRing = new THREE.Mesh(new THREE.TorusGeometry(1.18, 0.022, 16, 72), bronzeMetal);
     orbitalRing.rotation.x = Math.PI / 2.6;
@@ -347,7 +332,6 @@ export const ServiceShowcase3D: React.FC<ServiceShowcase3DProps> = ({ activeServ
     aiCoreGroup.add(innerOct, outerCage, orbitalRing);
     aiGroup.add(aiCoreGroup);
 
-    // Floating conversational panels orbiting AI core
     const aiMainPanel = new THREE.Mesh(
       new THREE.BoxGeometry(1.88, 1.24, 0.045),
       [
@@ -384,7 +368,7 @@ export const ServiceShowcase3D: React.FC<ServiceShowcase3DProps> = ({ activeServ
     aiSidePanel.rotation.y = 0.28;
     aiGroup.add(aiSidePanel);
 
-    scene.add(aiGroup);
+    stageRoot.add(aiGroup);
 
     const groupsMap: Record<ActiveServiceKey, THREE.Group> = {
       'web-dev': webGroup,
@@ -394,37 +378,72 @@ export const ServiceShowcase3D: React.FC<ServiceShowcase3DProps> = ({ activeServ
     };
 
     (Object.keys(groupsMap) as ActiveServiceKey[]).forEach((k) => {
-      const isInitial = k === activeServiceRef.current;
-      groupsMap[k].visible = isInitial;
-      groupsMap[k].scale.setScalar(isInitial ? 1 : 0.001);
+      const isInit = k === activeServiceRef.current;
+      groupsMap[k].visible = isInit;
+      groupsMap[k].scale.setScalar(isInit ? 1 : 0.001);
     });
 
     if (!isSoftwareGl) {
       renderer.compile(scene, camera);
     }
 
-    // Pointer interaction
+    _raycaster.layers.set(1);
+
     const pointer = { tx: 0, ty: 0, sx: 0, sy: 0 };
     const onPointerMove = (e: PointerEvent) => {
       const rect = renderer.domElement.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
       pointer.tx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       pointer.ty = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      _mouse.set(pointer.tx, pointer.ty);
     };
+
+    const onPointerDown = (e: PointerEvent) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      _mouse.set(
+        ((e.clientX - rect.left) / rect.width) * 2 - 1,
+        -((e.clientY - rect.top) / rect.height) * 2 + 1
+      );
+      _raycaster.setFromCamera(_mouse, camera);
+      const activeHits = hitTargets.filter(
+        (h) => h.userData.serviceKey === activeServiceRef.current
+      );
+      const hits = _raycaster.intersectObjects(activeHits, false);
+      if (hits.length > 0) {
+        const hitId = hits[0].object.userData.previewId as string;
+        const nextId = focusedPreviewIdRef.current === hitId ? null : hitId;
+        focusedPreviewIdRef.current = nextId;
+        const found = clickablePreviews.find((p) => p.id === nextId);
+        onSelectPreviewRef.current?.(found ? found.meta : null);
+      } else if (focusedPreviewIdRef.current) {
+        focusedPreviewIdRef.current = null;
+        onSelectPreviewRef.current?.(null);
+      }
+    };
+
     const onPointerLeave = () => {
       pointer.tx = 0;
       pointer.ty = 0;
     };
+
     const onResize = () => {
       if (!container || isDisposed) return;
       const w = container.clientWidth || 640;
-      const h = container.clientHeight || 480;
+      const h = container.clientHeight || 420;
+      metrics = getResponsiveCameraMetrics(w);
+      camera.fov = metrics.fov;
       camera.aspect = w / h;
+      camera.position.z = 7.1 * metrics.distanceMultiplier;
       camera.updateProjectionMatrix();
+      stageRoot.scale.setScalar(metrics.stageScale);
+      renderer.setPixelRatio(
+        isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, metrics.pixelRatioCap)
+      );
       renderer.setSize(w, h);
     };
 
-    let isVisible = false;
+    let isVisible = true;
     let isDisposed = false;
     let frameId = 0;
 
@@ -436,37 +455,25 @@ export const ServiceShowcase3D: React.FC<ServiceShowcase3DProps> = ({ activeServ
           tick();
         }
       },
-      { threshold: 0.05 }
+      { threshold: 0.04 }
     );
     observer.observe(container);
 
     renderer.domElement.addEventListener('pointermove', onPointerMove, { passive: true });
+    renderer.domElement.addEventListener('pointerdown', onPointerDown);
     renderer.domElement.addEventListener('pointerleave', onPointerLeave);
     window.addEventListener('resize', onResize);
 
-    const afterDraw = (cb: () => void) => {
-      const gl = renderer.getContext() as WebGL2RenderingContext;
-      if (!gl || typeof gl.fenceSync !== 'function') {
-        frameId = window.setTimeout(cb, 100);
-        return;
-      }
-      const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-      gl.flush();
-      const poll = () => {
-        if (isDisposed) return;
-        const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
-        if (state === gl.UNSIGNALED) {
-          frameId = window.setTimeout(poll, 6);
-        } else {
-          if (sync) gl.deleteSync(sync);
-          frameId = window.setTimeout(cb, 85);
-        }
-      };
-      frameId = window.setTimeout(poll, 6);
-    };
+    const afterDraw = createAfterDrawPacer(
+      renderer,
+      () => isDisposed,
+      (id) => {
+        frameId = id;
+      },
+      85
+    );
 
     const clock = new THREE.Clock();
-    const _pulsePoint = new THREE.Vector3();
 
     function tick() {
       if (isDisposed) return;
@@ -507,15 +514,18 @@ export const ServiceShowcase3D: React.FC<ServiceShowcase3DProps> = ({ activeServ
         }
       });
 
-      // Specific subtle motion per sculpture
-      if (webGroup.visible) {
-        webSubPanel1.position.y = -0.78 + Math.sin(t * 1.1) * 0.06 * motion;
-        webSubPanel2.position.y = 0.85 + Math.cos(t * 0.95) * 0.06 * motion;
-      }
-
-      if (appGroup.visible) {
-        leftPhone.position.y = -0.15 + Math.sin(t * 0.9 + 1.0) * 0.09 * motion;
-        rightPhone.position.y = 0.18 + Math.cos(t * 0.95 + 2.1) * 0.09 * motion;
+      // Bring clicked workstation preview forward smoothly
+      const focusedId = focusedPreviewIdRef.current;
+      for (let i = 0; i < clickablePreviews.length; i++) {
+        const cp = clickablePreviews[i];
+        if (cp.service !== currentKey) continue;
+        const isFocused = cp.id === focusedId;
+        const targetZ = isFocused ? cp.basePos.z + 1.05 : cp.basePos.z;
+        const bobY =
+          cp.basePos.y +
+          (isFocused ? 0.12 : Math.sin(t * 1.05 + i * 1.3) * 0.06 * motion);
+        cp.obj.position.z = THREE.MathUtils.damp(cp.obj.position.z, targetZ, 6.2, dt);
+        cp.obj.position.y = THREE.MathUtils.damp(cp.obj.position.y, bobY, 6.2, dt);
       }
 
       if (autoGroup.visible) {
@@ -555,6 +565,8 @@ export const ServiceShowcase3D: React.FC<ServiceShowcase3DProps> = ({ activeServ
     };
     document.addEventListener('visibilitychange', onVisibility);
 
+    tick();
+
     return () => {
       isDisposed = true;
       cancelAnimationFrame(frameId);
@@ -563,18 +575,12 @@ export const ServiceShowcase3D: React.FC<ServiceShowcase3DProps> = ({ activeServ
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('resize', onResize);
       renderer.domElement.removeEventListener('pointermove', onPointerMove);
+      renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('pointerleave', onPointerLeave);
-      [shadowTex, texWeb, texCode, texUI, texAI, texPhone].forEach((t) => t.dispose());
-      envRT.dispose();
-      scene.traverse((obj) => {
-        if ((obj as THREE.Mesh).geometry) (obj as THREE.Mesh).geometry.dispose();
-        const m = (obj as THREE.Mesh).material;
-        if (Array.isArray(m)) m.forEach((item) => item.dispose());
-        else if (m) m.dispose();
-      });
+      disposeSceneResources(scene, ownedTextures, envRT);
       renderer.dispose();
     };
-  }, []);
+  }, [shouldMountWebGL]);
 
   if (fallbackMode) {
     return (
@@ -585,11 +591,13 @@ export const ServiceShowcase3D: React.FC<ServiceShowcase3DProps> = ({ activeServ
   }
 
   return (
-    <div
-      ref={containerRef}
-      className="w-full h-full cursor-grab active:cursor-grabbing select-none"
-      aria-label={`Interactive 3D visualization for ${activeService}`}
-      role="img"
-    />
+    <div ref={wrapperRef} className="w-full h-full">
+      <div
+        ref={canvasHostRef}
+        className="w-full h-full cursor-grab active:cursor-grabbing select-none touch-pan-y"
+        aria-label={`Interactive 3D workstation visualization for ${activeService}`}
+        role="img"
+      />
+    </div>
   );
 };
