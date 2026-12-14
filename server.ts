@@ -4,6 +4,11 @@ import { createServer as createViteServer } from 'vite';
 import { db, User } from './server/db';
 import { emailService, sanitizeEmail } from './server/emailService';
 import { askNexusAI } from './server/geminiService';
+import { sanitizeText, isValidEmail, isValidUrl } from './server/utils';
+
+// Rate limiting map for inquiries
+const recentInquirySubmissions = new Map<string, number>();
+const RATE_LIMIT_WINDOW_MS = 15 * 1000; // 15 seconds per IP or email
 
 async function startServer() {
   const app = express();
@@ -457,6 +462,143 @@ async function startServer() {
   // ==========================================
   // PROJECT LEAD & INQUIRY AUTOMATION
   // ==========================================
+  app.post('/api/inquiries', async (req, res) => {
+    try {
+      const ip = (req.headers['x-forwarded-for'] as string) || req.socket.remoteAddress || 'unknown';
+      const rawFullName = req.body?.fullName;
+      const rawEmail = req.body?.email;
+      const rawProjectType = req.body?.projectType;
+      const rawDescription = req.body?.description;
+
+      // 1. Validation checks
+      if (!rawFullName || typeof rawFullName !== 'string' || rawFullName.trim().length < 2) {
+        return res.status(400).json({ error: 'Please enter your full name (minimum 2 characters).' });
+      }
+      if (!rawEmail || typeof rawEmail !== 'string' || !isValidEmail(rawEmail.trim())) {
+        return res.status(400).json({ error: 'Please enter a valid email address.' });
+      }
+      if (!rawProjectType || typeof rawProjectType !== 'string' || rawProjectType.trim().length < 2) {
+        return res.status(400).json({ error: 'Please select a project type.' });
+      }
+      if (!rawDescription || typeof rawDescription !== 'string' || rawDescription.trim().length < 10) {
+        return res.status(400).json({ error: 'Please describe your project (minimum 10 characters).' });
+      }
+
+      const cleanEmail = sanitizeEmail(rawEmail);
+
+      // 2. Rate limiting & spam protection
+      const rateKey = `${ip}_${cleanEmail}`;
+      const now = Date.now();
+      const lastSub = recentInquirySubmissions.get(rateKey);
+      if (lastSub && now - lastSub < RATE_LIMIT_WINDOW_MS) {
+        return res.status(429).json({
+          error: 'An inquiry was just received. Please wait a few moments before sending another request.',
+        });
+      }
+      recentInquirySubmissions.set(rateKey, now);
+
+      // 3. Sanitize inputs
+      const fullName = sanitizeText(rawFullName, 100);
+      const phone = sanitizeText(req.body?.phone, 40);
+      const company = sanitizeText(req.body?.company, 100);
+      const country = sanitizeText(req.body?.country, 80);
+      const projectType = sanitizeText(rawProjectType, 100);
+      const description = sanitizeText(rawDescription, 5000);
+      const budget = sanitizeText(req.body?.budget || 'Not decided yet', 50);
+      const timeline = sanitizeText(req.body?.timeline || 'Flexible', 50);
+      const rawServices = Array.isArray(req.body?.services) ? req.body.services : [];
+      const services = rawServices.map((s: unknown) => sanitizeText(s, 60)).filter(Boolean);
+      const additionalRequirements = sanitizeText(req.body?.additionalRequirements, 2000);
+      let referenceUrl = sanitizeText(req.body?.referenceUrl, 300);
+      if (referenceUrl && !isValidUrl(referenceUrl)) {
+        referenceUrl = '';
+      }
+
+      // 4. Generate unique Project ID
+      const randomCode = Math.floor(1000 + Math.random() * 9000);
+      const projectId = `TNS-2026-${randomCode}`;
+
+      // 5. Save inquiry in persistent store
+      const inquiry = db.createInquiry({
+        projectId,
+        fullName,
+        email: cleanEmail,
+        phone,
+        company,
+        country,
+        projectType,
+        description,
+        budget,
+        timeline,
+        services,
+        additionalRequirements,
+        referenceUrl,
+      });
+
+      // Backward compatible lead creation
+      try {
+        db.createLead({
+          name: fullName,
+          email: cleanEmail,
+          projectType: `[${projectId}] ${projectType}`,
+          budget,
+          timeline,
+          description: `${description}\n\nServices: ${services.join(', ')}\nCompany: ${company || 'N/A'}\nCountry: ${country || 'N/A'}\nRef: ${referenceUrl || 'N/A'}`,
+        });
+      } catch {
+        // Non-blocking
+      }
+
+      // 6. Attempt email dispatch and report honest delivery status to client
+      let emailDelivered = false;
+      let emailMethod: string = 'server_log';
+
+      try {
+        const [ownerResult] = await Promise.allSettled([
+          emailService.sendProjectInquiryOwnerEmail(inquiry),
+          emailService.sendProjectInquiryClientConfirmation(inquiry),
+        ]);
+        const ownerOutcome = ownerResult.status === 'fulfilled' ? ownerResult.value : null;
+        if (ownerOutcome && ownerOutcome.success && ownerOutcome.method !== 'server_log') {
+          emailDelivered = true;
+          emailMethod = ownerOutcome.method;
+          db.updateInquiryEmailDelivery(inquiry.id, 'SENT');
+        } else {
+          const errReason =
+            ownerResult.status === 'rejected'
+              ? String(ownerResult.reason)
+              : 'Saved to studio database (outbound SMTP not configured)';
+          db.updateInquiryEmailDelivery(inquiry.id, 'LOGGED', errReason);
+        }
+      } catch (err) {
+        console.error('[Inquiries] Dispatch promise error:', err);
+        db.updateInquiryEmailDelivery(inquiry.id, 'FAILED', String(err));
+      }
+
+      return res.status(201).json({
+        success: true,
+        savedToDatabase: true,
+        emailDelivered,
+        emailMethod,
+        projectId: inquiry.projectId,
+        inquiry: {
+          id: inquiry.id,
+          projectId: inquiry.projectId,
+          fullName: inquiry.fullName,
+          email: inquiry.email,
+          projectType: inquiry.projectType,
+          budget: inquiry.budget,
+          timeline: inquiry.timeline,
+          createdAt: inquiry.createdAt,
+          status: inquiry.status,
+        },
+      });
+    } catch (err) {
+      console.error('[Inquiry API] Error processing submission:', err);
+      return res.status(500).json({ error: 'Failed to record project inquiry. Please try again or reach out directly.' });
+    }
+  });
+
   app.post('/api/project-leads', async (req, res) => {
     try {
       const { name, email, projectType, budget, timeline, description, userId } = req.body;
@@ -518,6 +660,7 @@ async function startServer() {
   app.get('/api/admin/stats', authenticateUser, requireAdmin, (req, res) => {
     const allUsers = db.getAllUsers();
     const allLeads = db.getLeads();
+    const allInquiries = db.getInquiries();
     const allEvents = db.getAuthEvents();
 
     const now = Date.now();
@@ -534,6 +677,11 @@ async function startServer() {
         totalLeads: allLeads.length,
         newLeads: allLeads.filter((l) => l.status === 'NEW').length,
         activeProjects: allLeads.filter((l) => l.status === 'IN_PROGRESS' || l.status === 'IN_DISCUSSION').length,
+        totalInquiries: allInquiries.length,
+        newInquiries: allInquiries.filter((i) => i.status === 'NEW').length,
+        reviewingInquiries: allInquiries.filter((i) => i.status === 'REVIEWING').length,
+        contactedInquiries: allInquiries.filter((i) => i.status === 'CONTACTED').length,
+        completedInquiries: allInquiries.filter((i) => i.status === 'COMPLETED').length,
       },
     });
   });
@@ -554,6 +702,25 @@ async function startServer() {
       return res.status(404).json({ error: 'Lead not found' });
     }
     return res.json({ success: true, lead: updated });
+  });
+
+  // Dedicated Inquiries Management
+  app.get('/api/admin/inquiries', authenticateUser, requireAdmin, (req, res) => {
+    return res.json({ success: true, inquiries: db.getInquiries() });
+  });
+
+  app.patch('/api/admin/inquiries/:id', authenticateUser, requireAdmin, (req, res) => {
+    const { id } = req.params;
+    const { status } = req.body;
+    const allowed = ['NEW', 'REVIEWING', 'CONTACTED', 'COMPLETED'];
+    if (!allowed.includes(status)) {
+      return res.status(400).json({ error: 'Invalid inquiry status' });
+    }
+    const updated = db.updateInquiryStatus(id, status);
+    if (!updated) {
+      return res.status(404).json({ error: 'Inquiry not found' });
+    }
+    return res.json({ success: true, inquiry: updated });
   });
 
   app.get('/api/admin/auth-events', authenticateUser, requireAdmin, (req, res) => {

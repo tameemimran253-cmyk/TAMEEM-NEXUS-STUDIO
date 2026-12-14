@@ -45,10 +45,34 @@ export interface ProjectLead {
   createdAt: string;
 }
 
+export type InquiryStatus = 'NEW' | 'REVIEWING' | 'CONTACTED' | 'COMPLETED';
+
+export interface ProjectInquiry {
+  id: string;
+  projectId: string; // Format: TNS-2026-XXXX
+  fullName: string;
+  email: string;
+  phone?: string;
+  company?: string;
+  country?: string;
+  projectType: string;
+  description: string;
+  budget: string;
+  timeline: string;
+  services: string[];
+  additionalRequirements?: string;
+  referenceUrl?: string;
+  createdAt: string;
+  status: InquiryStatus;
+  emailDeliveryStatus?: 'SENT' | 'QUEUED' | 'LOGGED' | 'FAILED';
+  emailError?: string;
+}
+
 interface DatabaseSchema {
   users: User[];
   authEvents: AuthEvent[];
   projectLeads: ProjectLead[];
+  inquiries: ProjectInquiry[];
   sessions: { token: string; userId: string; expiresAt: number }[];
 }
 
@@ -59,6 +83,7 @@ class Database {
     users: [],
     authEvents: [],
     projectLeads: [],
+    inquiries: [],
     sessions: [],
   };
 
@@ -71,7 +96,14 @@ class Database {
     try {
       if (fs.existsSync(DB_FILE)) {
         const raw = fs.readFileSync(DB_FILE, 'utf-8');
-        this.data = JSON.parse(raw);
+        const parsed = JSON.parse(raw);
+        this.data = {
+          users: Array.isArray(parsed.users) ? parsed.users : [],
+          authEvents: Array.isArray(parsed.authEvents) ? parsed.authEvents : [],
+          projectLeads: Array.isArray(parsed.projectLeads) ? parsed.projectLeads : [],
+          inquiries: Array.isArray(parsed.inquiries) ? parsed.inquiries : [],
+          sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],
+        };
       }
     } catch (err) {
       console.warn('[DB] Could not load data-store.json, initializing fresh store', err);
@@ -246,6 +278,67 @@ class Database {
       this.save();
     }
     return lead;
+  }
+
+  // ==========================================
+  // PROJECT INQUIRY SYSTEM (Professional Form)
+  // ==========================================
+  public createInquiry(
+    inquiryData: Omit<ProjectInquiry, 'id' | 'status' | 'createdAt'> & {
+      id?: string;
+      status?: InquiryStatus;
+      createdAt?: string;
+    }
+  ): ProjectInquiry {
+    const newInquiry: ProjectInquiry = {
+      ...inquiryData,
+      id: inquiryData.id || `inq_${crypto.randomBytes(8).toString('hex')}`,
+      status: inquiryData.status || 'NEW',
+      createdAt: inquiryData.createdAt || new Date().toISOString(),
+      emailDeliveryStatus: inquiryData.emailDeliveryStatus || 'QUEUED',
+    };
+
+    this.data.inquiries.unshift(newInquiry);
+    // Maintain reasonable history limit (e.g. 500 inquiries)
+    if (this.data.inquiries.length > 500) {
+      this.data.inquiries = this.data.inquiries.slice(0, 500);
+    }
+    this.save();
+    return newInquiry;
+  }
+
+  public getInquiries(): ProjectInquiry[] {
+    return this.data.inquiries;
+  }
+
+  public getInquiryById(idOrProjectId: string): ProjectInquiry | undefined {
+    return this.data.inquiries.find(
+      (inq) => inq.id === idOrProjectId || inq.projectId.toLowerCase() === idOrProjectId.toLowerCase()
+    );
+  }
+
+  public updateInquiryStatus(idOrProjectId: string, status: InquiryStatus): ProjectInquiry | undefined {
+    const inquiry = this.getInquiryById(idOrProjectId);
+    if (inquiry) {
+      inquiry.status = status;
+      this.save();
+    }
+    return inquiry;
+  }
+
+  public updateInquiryEmailDelivery(
+    idOrProjectId: string,
+    status: 'SENT' | 'QUEUED' | 'LOGGED' | 'FAILED',
+    error?: string
+  ): void {
+    const inquiry = this.getInquiryById(idOrProjectId);
+    if (inquiry) {
+      inquiry.emailDeliveryStatus = status;
+      if (error) {
+        inquiry.emailError = error;
+      }
+      this.save();
+    }
   }
 }
 

@@ -1,89 +1,61 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 export const CustomCursor: React.FC = () => {
-  const pinRef = useRef<HTMLDivElement>(null);
   const ringRef = useRef<HTMLDivElement>(null);
+  const [enabled, setEnabled] = useState(false);
+  const [isInteractive, setIsInteractive] = useState(false);
 
   useEffect(() => {
-    // Completely disable custom cursor on touch devices (phones, tablets)
-    if (typeof window === 'undefined' || window.matchMedia('(pointer: coarse)').matches) {
-      return;
-    }
+    const finePointer = window.matchMedia('(pointer: fine)').matches;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!finePointer || reducedMotion) return;
+    setEnabled(true);
 
-    let mouseX = -100;
-    let mouseY = -100;
-    let ringX = -100;
-    let ringY = -100;
-    let isVisible = false;
-    let animId: number;
+    let targetX = -100;
+    let targetY = -100;
+    let currX = -100;
+    let currY = -100;
+    let rafId = 0;
 
-    const onMouseMove = (e: MouseEvent) => {
-      mouseX = e.clientX;
-      mouseY = e.clientY;
-      if (!isVisible) {
-        isVisible = true;
-        if (pinRef.current) pinRef.current.style.opacity = '1';
-        if (ringRef.current) ringRef.current.style.opacity = '1';
+    const onMove = (e: MouseEvent) => {
+      targetX = e.clientX;
+      targetY = e.clientY;
+      const target = e.target as HTMLElement | null;
+      const interactive = Boolean(
+        target?.closest('a, button, [role="button"], input, select, textarea, canvas')
+      );
+      setIsInteractive(interactive);
+    };
+
+    const animate = () => {
+      currX += (targetX - currX) * 0.22;
+      currY += (targetY - currY) * 0.22;
+      if (ringRef.current) {
+        ringRef.current.style.transform = `translate3d(${currX}px, ${currY}px, 0) translate(-50%, -50%)`;
       }
-      if (pinRef.current) {
-        pinRef.current.style.transform = `translate3d(${mouseX}px, ${mouseY}px, 0)`;
-      }
+      rafId = requestAnimationFrame(animate);
     };
 
-    const onMouseLeave = () => {
-      isVisible = false;
-      if (pinRef.current) pinRef.current.style.opacity = '0';
-      if (ringRef.current) ringRef.current.style.opacity = '0';
-    };
-
-    const onMouseEnter = () => {
-      isVisible = true;
-      if (pinRef.current) pinRef.current.style.opacity = '1';
-      if (ringRef.current) ringRef.current.style.opacity = '1';
-    };
-
-    // Smooth trailing ring loop without triggering ANY React re-renders
-    const renderLoop = () => {
-      if (isVisible && ringRef.current) {
-        ringX += (mouseX - ringX) * 0.25;
-        ringY += (mouseY - ringY) * 0.25;
-        ringRef.current.style.transform = `translate3d(${ringX}px, ${ringY}px, 0)`;
-      }
-      animId = requestAnimationFrame(renderLoop);
-    };
-
-    window.addEventListener('mousemove', onMouseMove, { passive: true });
-    document.addEventListener('mouseleave', onMouseLeave);
-    document.addEventListener('mouseenter', onMouseEnter);
-    animId = requestAnimationFrame(renderLoop);
+    window.addEventListener('mousemove', onMove, { passive: true });
+    rafId = requestAnimationFrame(animate);
 
     return () => {
-      cancelAnimationFrame(animId);
-      window.removeEventListener('mousemove', onMouseMove);
-      document.removeEventListener('mouseleave', onMouseLeave);
-      document.removeEventListener('mouseenter', onMouseEnter);
+      window.removeEventListener('mousemove', onMove);
+      cancelAnimationFrame(rafId);
     };
   }, []);
 
-  return (
-    <div className="hidden lg:block pointer-events-none select-none">
-      {/* Precision Center Pin (Direct GPU transform) */}
-      <div
-        ref={pinRef}
-        className="fixed top-0 left-0 pointer-events-none z-[9999] opacity-0 will-change-transform"
-        style={{ margin: '-3px 0 0 -3px' }}
-      >
-        <div className="w-1.5 h-1.5 bg-white rounded-full shadow-[0_0_8px_rgba(255,255,255,0.8)]" />
-      </div>
+  if (!enabled) return null;
 
-      {/* Trailing Outer Ring (Direct GPU transform) */}
-      <div
-        ref={ringRef}
-        className="fixed top-0 left-0 pointer-events-none z-[9998] opacity-0 will-change-transform"
-        style={{ margin: '-16px 0 0 -16px' }}
-      >
-        <div className="w-8 h-8 rounded-full border border-purple-400/50 bg-purple-500/10 transition-colors duration-200" />
-      </div>
-    </div>
+  return (
+    <div
+      ref={ringRef}
+      aria-hidden="true"
+      className={`fixed top-0 left-0 z-[110] pointer-events-none rounded-full transition-[width,height,border-color,opacity] duration-150 ${
+        isInteractive
+          ? 'w-9 h-9 border border-[#F15A35] opacity-80'
+          : 'w-5 h-5 border border-[#171717]/40 opacity-50'
+      }`}
+    />
   );
 };

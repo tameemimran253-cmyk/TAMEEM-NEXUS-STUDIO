@@ -1,303 +1,240 @@
 import React, { useState } from 'react';
+import { ArrowUpRight, Check, Play, Layers } from 'lucide-react';
 import {
-  Globe,
-  Smartphone,
-  Layout,
-  Workflow,
-  Cpu,
-  Layers,
-  ShoppingBag,
-  TrendingUp,
-  ArrowUpRight,
-  ArrowRight,
-  Sparkles,
-  Lock,
-  Clock,
-  CheckCircle2,
-  ShieldCheck,
-  Zap,
-  Play,
-  CreditCard,
-  Bell,
-  Code
-} from 'lucide-react';
-import { audio } from '../utils/audioSystem';
-import { servicesDataFull, ServiceData, trustPoints } from '../data/servicesPricingData';
+  primaryServicesShowcase,
+  unavailableServicesList,
+} from '../data/studioData';
+import { servicesDataFull, ServiceData } from '../data/servicesPricingData';
+import { ActiveServiceKey, ServiceShowcase3D } from './3d/ServiceShowcase3D';
 
 interface ServicesSectionProps {
+  activeServiceId?: ActiveServiceKey;
+  onActiveServiceChange?: (id: ActiveServiceKey) => void;
   onOpenDemo: (service: ServiceData) => void;
   onOpenPricing: (service: ServiceData) => void;
-  onOpenNotify: (service: ServiceData) => void;
-  onOpenContact: (serviceId: string) => void;
+  onStartEnquiryWithService: (serviceLabel: string) => void;
 }
 
 export const ServicesSection: React.FC<ServicesSectionProps> = ({
+  activeServiceId,
+  onActiveServiceChange,
   onOpenDemo,
   onOpenPricing,
-  onOpenNotify,
-  onOpenContact
+  onStartEnquiryWithService,
 }) => {
-  // Service Icon Helper with futuristic accents
-  const getServiceIcon = (id: string, isUnavailable: boolean) => {
-    switch (id) {
-      case 'web-dev':
-        return <Globe className="w-5 h-5 text-purple-400 group-hover:scale-110 transition-transform" />;
-      case 'app-dev':
-        return <Smartphone className="w-5 h-5 text-sky-400 group-hover:scale-110 transition-transform" />;
-      case 'ui-ux':
-        return <Layout className="w-5 h-5 text-pink-400 group-hover:scale-110 transition-transform" />;
-      case 'automation':
-        return <Workflow className="w-5 h-5 text-amber-400 group-hover:scale-110 transition-transform" />;
-      case '3d-motion':
-        return <Layers className="w-5 h-5 text-cyan-400/60" />;
-      case 'ecommerce':
-        return <ShoppingBag className="w-5 h-5 text-emerald-400/60" />;
-      case 'seo-growth':
-        return <TrendingUp className="w-5 h-5 text-indigo-400/60" />;
-      case 'ai-solutions':
-        return <Cpu className="w-5 h-5 text-purple-300 group-hover:scale-110 transition-transform" />;
-      default:
-        return <Code className="w-5 h-5 text-purple-400" />;
-    }
+  const [internalActive, setInternalActive] = useState<ActiveServiceKey>('web-dev');
+  const currentId: ActiveServiceKey = activeServiceId ?? internalActive;
+
+  const setCurrent = (id: ActiveServiceKey) => {
+    setInternalActive(id);
+    onActiveServiceChange?.(id);
   };
 
+  const activeService =
+    primaryServicesShowcase.find((s) => s.id === currentId) || primaryServicesShowcase[0];
+  const fullPricingRecord = servicesDataFull.find((s) => s.id === activeService.id);
+
   return (
-    <section id="services" className="relative z-10 py-32 px-6 md:px-16 max-w-7xl mx-auto">
-      {/* Section Header */}
-      <div className="mb-16 space-y-4">
-        <div className="flex items-center gap-2 text-xs font-mono-code text-purple-400 uppercase tracking-widest">
-          <Sparkles className="w-4 h-4" />
-          <span>PRODUCTION DISCIPLINES &bull; 2026 CAPABILITIES</span>
-        </div>
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
-          <div>
-            <h2 className="text-4xl md:text-7xl font-cinzel font-light text-white leading-none">
-              SERVICES &<br />SOLUTIONS.
+    <section
+      id="services"
+      className="relative py-24 md:py-32 px-6 md:px-12 bg-[#EAE3D8] text-[#171717] border-y border-[#171717]/10"
+    >
+      <div className="max-w-7xl mx-auto space-y-16">
+        {/* Editorial Section Header */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end pb-10 border-b border-[#171717]/12">
+          <div className="lg:col-span-7 space-y-4">
+            <p className="text-xs font-mono-code tracking-[0.2em] uppercase text-[#8A6F50]">
+              Studio Capabilities
+            </p>
+            <h2 className="font-editorial text-4xl sm:text-5xl md:text-6xl text-[#171717] leading-[1.06] tracking-tight">
+              Interactive Engineering Across Four Disciplines.
             </h2>
           </div>
-          <p className="text-xs md:text-sm text-neutral-400 max-w-lg font-light leading-relaxed">
-            High-performance web applications, native mobile ecosystems, autonomous AI workflows, and bespoke software systems crafted for conversion and scale.
-          </p>
+          <div className="lg:col-span-5">
+            <p className="text-base text-[#4A453E] leading-relaxed">
+              Select a capability below to inspect its real-time 3D architectural model, technical deliverables, and transparent scope options.
+            </p>
+          </div>
         </div>
-      </div>
 
-      {/* 8-Card Responsive Grid (3 columns on desktop, 2 on tablet, 1 on mobile) */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {servicesDataFull.map((service) => {
-          const isUnavailable = service.status === 'unavailable';
-          const isPrimary = service.isPrimary;
+        {/* Main 3D Interactive Service Exhibition Grid */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
+          {/* Left Column: 4 Interactive Service Selectors */}
+          <div className="lg:col-span-5 flex flex-col justify-between gap-3">
+            {primaryServicesShowcase.map((service) => {
+              const isSelected = service.id === currentId;
+              return (
+                <button
+                  key={service.id}
+                  type="button"
+                  onClick={() => setCurrent(service.id as ActiveServiceKey)}
+                  className={`text-left p-6 rounded-2xl transition-all duration-200 cursor-pointer border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F15A35] ${
+                    isSelected
+                      ? 'bg-[#171717] text-[#F5F1E9] border-[#171717]'
+                      : 'bg-[#F5F1E9] text-[#171717] border-[#171717]/10 hover:border-[#B69A78]'
+                  }`}
+                >
+                  <div className="flex items-baseline justify-between gap-4">
+                    <div className="flex items-baseline gap-3">
+                      <span
+                        className={`text-xs font-mono-code ${
+                          isSelected ? 'text-[#F15A35]' : 'text-[#8A6F50]'
+                        }`}
+                      >
+                        {service.number}
+                      </span>
+                      <h3 className="font-editorial text-2xl tracking-tight">
+                        {service.title}
+                      </h3>
+                    </div>
+                    <span
+                      className={`text-xs font-mono-code whitespace-nowrap shrink-0 ${
+                        isSelected ? 'text-[#B69A78]' : 'text-[#6E675E]'
+                      }`}
+                    >
+                      {service.startingFrom}
+                    </span>
+                  </div>
 
-          return (
-            <div
-              key={service.id}
-              className={`group relative rounded-3xl p-7 flex flex-col justify-between transition-all duration-500 transform hover:-translate-y-2 ${
-                isUnavailable
-                  ? 'bg-white/[0.015] border border-white/5 opacity-80 hover:opacity-100 hover:border-white/15'
-                  : isPrimary
-                  ? 'bg-gradient-to-b from-[#110d22] via-[#090714] to-[#06050b] border border-purple-500/40 shadow-[0_0_40px_rgba(168,85,247,0.15)] hover:border-purple-500/80 hover:shadow-[0_0_60px_rgba(168,85,247,0.3)]'
-                  : 'bg-white/[0.025] border border-white/10 hover:border-purple-500/50 hover:bg-white/[0.04] shadow-[0_0_30px_rgba(0,0,0,0.5)]'
-              }`}
-            >
-              {/* Primary Badge for App Development */}
-              {isPrimary && (
-                <div className="absolute -top-3 right-6 px-3 py-0.5 rounded-full bg-gradient-to-r from-purple-600 to-sky-500 text-white font-syne font-bold text-[9px] uppercase tracking-widest shadow-[0_0_12px_rgba(168,85,247,0.4)] flex items-center gap-1">
-                  <Sparkles className="w-2.5 h-2.5" />
-                  <span>HIGH DEMAND</span>
-                </div>
-              )}
-
-              {/* CARD TOP & BODY (Strict Visual Hierarchy) */}
-              <div className="space-y-5">
-                {/* 1. ICON & NUMBER */}
-                <div className="flex items-center justify-between pb-3 border-b border-white/10">
-                  <span className="text-xs font-mono-code text-purple-400 font-semibold tracking-wider">
-                    {service.number}
-                  </span>
-
-                  <div
-                    className={`p-3 rounded-2xl border transition-colors ${
-                      isUnavailable
-                        ? 'bg-white/[0.03] border-white/5 text-neutral-500'
-                        : 'bg-white/5 border-white/10 group-hover:border-purple-500/40 group-hover:bg-purple-500/10'
+                  <p
+                    className={`mt-2.5 text-sm leading-relaxed ${
+                      isSelected ? 'text-[#D6CFC4]' : 'text-[#57524A]'
                     }`}
                   >
-                    {getServiceIcon(service.id, isUnavailable)}
+                    {service.shortDescription}
+                  </p>
+
+                  <div
+                    className={`mt-4 pt-3 border-t flex items-center justify-between text-xs ${
+                      isSelected
+                        ? 'border-[#F5F1E9]/12 text-[#F5F1E9]'
+                        : 'border-[#171717]/8 text-[#6E675E]'
+                    }`}
+                  >
+                    <span className="truncate">{service.visualLabel}</span>
+                    <span className="inline-flex items-center gap-1 font-medium whitespace-nowrap shrink-0 ml-3">
+                      {isSelected ? 'Viewing 3D Model' : 'Explore Service'}
+                      <ArrowUpRight className="w-3.5 h-3.5" />
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Right Column: Real-Time 3D Visual Viewport + Detail Spec Sheet */}
+          <div className="lg:col-span-7 flex flex-col rounded-2xl overflow-hidden border border-[#171717]/12 bg-[#F5F1E9]">
+            {/* 3D Interactive Stage */}
+            <div className="relative h-[320px] sm:h-[380px] lg:h-[420px] w-full bg-[#EAE3D8] border-b border-[#171717]/10">
+              <ServiceShowcase3D activeService={currentId} />
+              <div className="absolute bottom-4 left-5 right-5 flex items-center justify-between pointer-events-none text-xs font-mono-code text-[#57524A]">
+                <span>
+                  {activeService.number} · {activeService.title}
+                </span>
+                <span className="hidden sm:inline">Move cursor to inspect 3D composition</span>
+              </div>
+            </div>
+
+            {/* Active Service Detailed Breakdown */}
+            <div id={`service-detail-${activeService.id}`} className="p-6 sm:p-8 flex-1 flex flex-col justify-between gap-6">
+              <div className="space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <p className="text-xs font-mono-code uppercase tracking-wider text-[#8A6F50]">
+                      Selected Capability · {activeService.number}
+                    </p>
+                    <h3 className="font-editorial text-3xl text-[#171717] mt-1">
+                      {activeService.title}
+                    </h3>
+                  </div>
+                  <div className="text-xs font-mono-code text-[#57524A]">
+                    {activeService.techStack.join(' · ')}
                   </div>
                 </div>
 
-                {/* 2. SERVICE TITLE */}
-                <div>
-                  <h3
-                    className={`text-xl md:text-2xl font-cinzel font-normal transition-colors ${
-                      isUnavailable
-                        ? 'text-neutral-300'
-                        : 'text-white group-hover:text-purple-300'
-                    }`}
-                  >
-                    {service.title}
-                  </h3>
-                </div>
-
-                {/* 3. SHORT VALUE PROPOSITION / DESCRIPTION */}
-                <p className="text-xs text-neutral-300 font-light leading-relaxed min-h-[56px]">
-                  {service.shortDescription}
-                </p>
-
-                {/* 4. TECHNOLOGY / CAPABILITY PILLS */}
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  {service.techTags.map((tag, tIdx) => (
-                    <span
-                      key={tIdx}
-                      className={`px-2.5 py-1 rounded-full text-[10px] font-mono-code transition-all duration-300 ${
-                        isUnavailable
-                          ? 'bg-white/[0.02] border border-white/5 text-neutral-500'
-                          : 'bg-white/5 border border-white/10 text-neutral-300 group-hover:border-purple-500/30 group-hover:text-purple-200 group-hover:bg-purple-950/20'
-                      }`}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                  {activeService.deliverables.map((item) => (
+                    <div
+                      key={item}
+                      className="flex items-start gap-2.5 text-sm text-[#35322D]"
                     >
-                      {tag}
-                    </span>
+                      <Check className="w-4 h-4 text-[#F15A35] shrink-0 mt-0.5" />
+                      <span>{item}</span>
+                    </div>
                   ))}
                 </div>
               </div>
 
-              {/* CARD BOTTOM (Action Controls) */}
-              <div className="pt-6 mt-6 border-t border-white/10 space-y-3">
-                {!isUnavailable ? (
+              {/* Action Controls */}
+              <div className="pt-5 border-t border-[#171717]/10 flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => onStartEnquiryWithService(activeService.title)}
+                  className="px-5 py-2.5 rounded-lg bg-[#171717] text-[#F5F1E9] hover:bg-[#F15A35] text-sm font-medium transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <span>Enquire About {activeService.title}</span>
+                  <ArrowUpRight className="w-4 h-4" />
+                </button>
+
+                {fullPricingRecord && (
                   <>
-                    {/* Interactive Demo Button & Starting Price Indicator */}
-                    <div className="flex items-center justify-between gap-2">
-                      {service.demoId ? (
-                        <button
-                          onClick={() => {
-                            audio.playClick();
-                            onOpenDemo(service);
-                          }}
-                          onMouseEnter={() => audio.playHover()}
-                          className="px-3 py-1.5 rounded-lg bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/30 text-purple-300 hover:text-purple-100 text-[11px] font-mono-code flex items-center gap-1.5 transition-colors cursor-pointer"
-                        >
-                          <Play className="w-3 h-3 fill-purple-400" />
-                          <span>View Demo</span>
-                        </button>
-                      ) : (
-                        <span className="text-[10px] font-mono-code text-neutral-400">
-                          Custom Architecture
-                        </span>
-                      )}
-
-                      <div className="text-right">
-                        <span className="text-[9px] font-mono-code text-neutral-400 block uppercase">
-                          Starting At
-                        </span>
-                        <span className="text-xs font-syne font-bold text-white">
-                          {service.pricingStarting || 'Custom Project'}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Primary Card CTAs: View Pricing & Start Project */}
-                    <div className="grid grid-cols-2 gap-2 pt-1">
-                      {service.pricingTiers && service.pricingTiers.length > 0 ? (
-                        <button
-                          onClick={() => {
-                            audio.playClick();
-                            onOpenPricing(service);
-                          }}
-                          onMouseEnter={() => audio.playHover()}
-                          className="py-2.5 rounded-xl bg-white/5 hover:bg-white/15 border border-white/10 hover:border-white/25 text-neutral-200 hover:text-white font-syne font-bold text-[11px] uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                        >
-                          <CreditCard className="w-3.5 h-3.5 text-purple-400" />
-                          <span>View Pricing</span>
-                        </button>
-                      ) : (
-                        <button
-                          onClick={() => {
-                            audio.playClick();
-                            onOpenContact(service.id);
-                          }}
-                          onMouseEnter={() => audio.playHover()}
-                          className="py-2.5 rounded-xl bg-white/5 hover:bg-white/15 border border-white/10 hover:border-white/25 text-neutral-200 hover:text-white font-syne font-bold text-[11px] uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                        >
-                          <span>Custom Scope</span>
-                        </button>
-                      )}
-
-                      <button
-                        onClick={() => {
-                          audio.playClick();
-                          onOpenContact(service.id);
-                        }}
-                        onMouseEnter={() => audio.playHover()}
-                        className="py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-sky-500 hover:from-purple-500 hover:to-sky-400 text-white font-syne font-bold text-[11px] uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 shadow-[0_0_20px_rgba(168,85,247,0.3)] cursor-pointer"
-                      >
-                        <span>Start Project</span>
-                        <ArrowUpRight className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </>
-                ) : (
-                  /* Unavailable / Coming Soon Structure */
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between text-[11px] font-mono-code">
-                      <span className="px-2.5 py-1 rounded-md bg-white/5 border border-white/10 text-neutral-400 flex items-center gap-1.5">
-                        <Clock className="w-3 h-3 text-purple-400/70" />
-                        <span>CURRENTLY UNAVAILABLE</span>
-                      </span>
-
-                      <span className="text-[10px] text-purple-300 font-semibold tracking-wider uppercase">
-                        COMING SOON
-                      </span>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onOpenPricing(fullPricingRecord)}
+                      className="px-4 py-2.5 rounded-lg border border-[#171717]/20 text-[#171717] hover:border-[#171717] bg-transparent text-sm font-medium transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <Layers className="w-4 h-4" />
+                      <span>Scope &amp; Pricing</span>
+                    </button>
 
                     <button
-                      onClick={() => {
-                        audio.playClick();
-                        onOpenNotify(service);
-                      }}
-                      onMouseEnter={() => audio.playHover()}
-                      className="w-full py-2.5 rounded-xl bg-white/5 hover:bg-purple-600/20 border border-white/10 hover:border-purple-500/40 text-neutral-300 hover:text-white font-syne font-bold text-[11px] uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer"
+                      type="button"
+                      onClick={() => onOpenDemo(fullPricingRecord)}
+                      className="px-4 py-2.5 rounded-lg text-[#4A453E] hover:text-[#171717] text-sm font-medium transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                     >
-                      <Bell className="w-3.5 h-3.5 text-purple-400" />
-                      <span>Notify Me</span>
+                      <Play className="w-3.5 h-3.5" />
+                      <span>Interactive Preview</span>
                     </button>
-                  </div>
+                  </>
                 )}
               </div>
             </div>
-          );
-        })}
-      </div>
-
-      {/* TRUST INFORMATION STRIP */}
-      <div className="mt-16 p-8 rounded-3xl bg-[#08080f] border border-white/10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8">
-        <div className="space-y-1 max-w-md">
-          <div className="inline-flex items-center gap-2 text-[10px] font-mono-code text-purple-400 uppercase tracking-widest">
-            <ShieldCheck className="w-3.5 h-3.5" />
-            <span>PRODUCTION CREDIBILITY</span>
           </div>
-          <h4 className="text-lg font-cinzel font-light text-white">
-            Built for startups, creators, SMBs and growing digital businesses.
-          </h4>
         </div>
 
-        {/* 4 Mini Trust Points */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full lg:w-auto">
-          {trustPoints.map((point, pIdx) => (
-            <div key={pIdx} className="flex items-center gap-2.5 text-xs font-mono-code text-neutral-300">
-              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-              <span>{point}</span>
-            </div>
-          ))}
-        </div>
-      </div>
+        {/* Unavailable Services Strip — Clearly Labelled, Zero Purchase Affordance */}
+        <div className="pt-10 border-t border-[#171717]/12 space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
+            <h3 className="font-editorial text-2xl text-[#171717]">
+              Additional Disciplines
+            </h3>
+            <p className="text-xs font-mono-code tracking-wider uppercase text-[#756C60]">
+              Not open for new bookings at this time
+            </p>
+          </div>
 
-      {/* PRICING DISCLAIMER */}
-      <div className="mt-8 p-6 rounded-2xl bg-white/[0.015] border border-white/5 text-xs font-mono-code text-neutral-400 space-y-1.5">
-        <p className="text-neutral-300 leading-relaxed">
-          Prices shown are starting estimates for standard project scopes. Final pricing depends on features, integrations, content, infrastructure, third-party services and project complexity.
-        </p>
-        <p className="text-[11px] text-neutral-500">
-          Third-party platform, hosting, API, domain and transaction fees are billed separately where applicable.
-        </p>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {unavailableServicesList.map((item) => (
+              <div
+                key={item.id}
+                aria-disabled="true"
+                className="p-6 rounded-xl bg-[#F5F1E9]/65 border border-[#171717]/10 space-y-3 opacity-80"
+              >
+                <div className="flex items-baseline justify-between gap-4">
+                  <h4 className="font-editorial text-xl text-[#3D3933]">
+                    {item.title}
+                  </h4>
+                  <span className="text-[11px] font-mono-code tracking-wider uppercase text-[#756C60] whitespace-nowrap shrink-0">
+                    CURRENTLY UNAVAILABLE
+                  </span>
+                </div>
+                <p className="text-sm text-[#6B645A] leading-relaxed">
+                  {item.note}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     </section>
   );

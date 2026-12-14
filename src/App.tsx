@@ -1,788 +1,517 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
-  Sparkles,
   ArrowUpRight,
   ChevronDown,
-  Layers,
-  Cpu,
-  Terminal,
-  Globe,
-  Smartphone,
-  Layout,
-  Workflow,
-  ShoppingBag,
-  TrendingUp,
-  MapPin,
-  Phone,
-  Mail,
-  User,
-  Compass,
+  ChevronUp,
+  X,
   Check,
-  Send,
-  ExternalLink,
-  ShieldCheck,
-  Code
+  RotateCcw,
 } from 'lucide-react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
-import { NexusWebGLScene } from './components/3d/NexusWebGLScene';
 import { Navbar } from './components/Navbar';
 import { CustomCursor } from './components/CustomCursor';
 import { IntroLoader } from './components/IntroLoader';
-import { ContactModal } from './components/ContactModal';
-import { ProjectModal } from './components/ProjectModal';
+import { HeroExhibition3D } from './components/3d/HeroExhibition3D';
+import { ActiveServiceKey } from './components/3d/ServiceShowcase3D';
+import { PortfolioSection } from './components/PortfolioSection';
 import { ServicesSection } from './components/ServicesSection';
+import { AboutStudioSection } from './components/AboutStudioSection';
+import { ProcessSection } from './components/ProcessSection';
+import { ContactSection } from './components/ContactSection';
+import { ProjectModal } from './components/ProjectModal';
+import { ContactModal } from './components/ContactModal';
 import { DemoModal } from './components/DemoModal';
 import { PricingModal } from './components/PricingModal';
-import { NotifyMeModal } from './components/NotifyMeModal';
-import { ReviewsSection } from './components/ReviewsSection';
 import { ProfileModal } from './components/ProfileModal';
 import { AdminDashboardModal } from './components/AdminDashboardModal';
+import { AuthScreen } from './components/AuthScreen';
 import { NexusAIAssistant } from './components/NexusAIAssistant';
-import { ProjectVisualRenderer } from './components/project-visuals/ProjectVisualRenderer';
-import { CreativePointOfViewVisual } from './components/CreativePointOfViewVisual';
-import { SpatialCraftVisual } from './components/SpatialCraftVisual';
-import { OrganicNatureFrame } from './components/OrganicNatureFrame';
-import { Logo } from './components/Logo';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 
 import {
   studioInfo,
-  servicesData,
-  projectsData,
-  processSteps,
-  whyChooseTNS,
+  exhibitionCardsData,
+  ExhibitionCardSpec,
   ProjectItem,
-  ServiceItem
 } from './data/studioData';
-import { ServiceData } from './data/servicesPricingData';
-import { audio } from './utils/audioSystem';
+import { servicesDataFull, ServiceData } from './data/servicesPricingData';
 
 gsap.registerPlugin(ScrollTrigger);
 
-// Service Icon Mapping
-const getServiceIcon = (id: string) => {
-  switch (id) {
-    case 'web-dev':
-      return <Globe className="w-5 h-5 text-purple-400" />;
-    case 'app-dev':
-      return <Smartphone className="w-5 h-5 text-sky-400" />;
-    case 'ui-ux':
-      return <Layout className="w-5 h-5 text-pink-400" />;
-    case 'automation':
-      return <Workflow className="w-5 h-5 text-amber-400" />;
-    case 'ai-solutions':
-      return <Cpu className="w-5 h-5 text-purple-400" />;
-    case '3d-motion':
-      return <Layers className="w-5 h-5 text-cyan-400" />;
-    case 'ecommerce':
-      return <ShoppingBag className="w-5 h-5 text-emerald-400" />;
-    case 'seo-growth':
-      return <TrendingUp className="w-5 h-5 text-indigo-400" />;
-    default:
-      return <Code className="w-5 h-5 text-purple-400" />;
-  }
-};
-
 function MainStudioExperience() {
+  const { user, authModalOpen, setAuthModalOpen } = useAuth();
+
   const [introLoading, setIntroLoading] = useState(true);
-  const [isContactOpen, setIsContactOpen] = useState(false);
+  const [selectedCard, setSelectedCard] = useState<ExhibitionCardSpec | null>(null);
+  const [hoveredCard, setHoveredCard] = useState<ExhibitionCardSpec | null>(null);
+  const [dockExpanded, setDockExpanded] = useState(true);
+
+  const [activeServiceId, setActiveServiceId] = useState<ActiveServiceKey>('web-dev');
+  const [preselectedEnquiryType, setPreselectedEnquiryType] = useState<string>('Web Development');
+
   const [selectedProject, setSelectedProject] = useState<ProjectItem | null>(null);
-  const [selectedServiceForContact, setSelectedServiceForContact] = useState<string>('web-dev');
-  const [selectedTierForContact, setSelectedTierForContact] = useState<{ name: string; price: string } | undefined>(undefined);
+  const [isContactModalOpen, setIsContactModalOpen] = useState(false);
+  const [selectedServiceForModal, setSelectedServiceForModal] = useState<string>('web-dev');
+  const [selectedTierForModal, setSelectedTierForModal] = useState<
+    { name: string; price: string } | undefined
+  >(undefined);
   const [selectedDemoService, setSelectedDemoService] = useState<ServiceData | null>(null);
   const [selectedPricingService, setSelectedPricingService] = useState<ServiceData | null>(null);
-  const [selectedNotifyService, setSelectedNotifyService] = useState<ServiceData | null>(null);
 
-  const mainContainerRef = useRef<HTMLDivElement>(null);
+  const mainRef = useRef<HTMLDivElement>(null);
+  const heroTrackRef = useRef<HTMLDivElement>(null);
+  const scrollProgressRef = useRef<number>(0);
 
-  // GSAP ScrollTrigger Animations (Hardware-accelerated transforms, zero blur lag)
+  // Track scroll choreography progress through the Hero Exhibition
+  useEffect(() => {
+    const updateScroll = () => {
+      const track = heroTrackRef.current;
+      if (!track) return;
+      const rect = track.getBoundingClientRect();
+      const scrollable = Math.max(1, track.offsetHeight - window.innerHeight);
+      const raw = -rect.top / scrollable;
+      scrollProgressRef.current = Math.max(0, Math.min(1, raw));
+    };
+
+    window.addEventListener('scroll', updateScroll, { passive: true });
+    window.addEventListener('resize', updateScroll);
+    updateScroll();
+    return () => {
+      window.removeEventListener('scroll', updateScroll);
+      window.removeEventListener('resize', updateScroll);
+    };
+  }, []);
+
+  // GSAP ScrollTrigger Editorial Typography Reveals (respecting reduced motion)
   useEffect(() => {
     if (introLoading) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
     const ctx = gsap.context(() => {
-      const revealElements = document.querySelectorAll('.gsap-reveal');
-      revealElements.forEach((el) => {
+      const reveals = document.querySelectorAll('.gsap-reveal');
+      reveals.forEach((el) => {
         gsap.fromTo(
           el,
-          { opacity: 0, y: 25 },
+          { opacity: 0, y: 24 },
           {
             opacity: 1,
             y: 0,
-            duration: 0.8,
+            duration: 0.72,
             ease: 'power2.out',
             scrollTrigger: {
               trigger: el,
-              start: 'top 90%',
+              start: 'top 88%',
               once: true,
             },
           }
         );
       });
-    }, mainContainerRef);
+    }, mainRef);
 
-    return () => {
-      ctx.revert();
-    };
+    return () => ctx.revert();
   }, [introLoading]);
 
-  const handleOpenContactWithService = (serviceId: string) => {
-    setSelectedServiceForContact(serviceId);
-    setSelectedTierForContact(undefined);
-    setIsContactOpen(true);
-  };
-
-  const handleSelectTierForContact = (serviceId: string, tierName: string, tierPrice: string) => {
-    setSelectedServiceForContact(serviceId);
-    setSelectedTierForContact({ name: tierName, price: tierPrice });
-    setIsContactOpen(true);
-  };
-
   const scrollToSection = (id: string) => {
-    audio.playClick();
     const el = document.getElementById(id);
     if (el) {
       el.scrollIntoView({ behavior: 'smooth' });
     }
   };
 
+  const handleExploreServiceFromCard = (card: ExhibitionCardSpec) => {
+    setSelectedCard(null);
+    const serviceKey = card.serviceId as ActiveServiceKey;
+    setActiveServiceId(serviceKey);
+    scrollToSection('services');
+  };
+
+  const handleStartEnquiryWithService = (serviceLabel: string) => {
+    setPreselectedEnquiryType(serviceLabel);
+    scrollToSection('contact');
+  };
+
+  const handleOpenContactModalWithService = (serviceId: string) => {
+    setSelectedServiceForModal(serviceId);
+    setSelectedTierForModal(undefined);
+    setIsContactModalOpen(true);
+  };
+
+  const handleSelectTierForContact = (
+    serviceId: string,
+    tierName: string,
+    tierPrice: string
+  ) => {
+    setSelectedServiceForModal(serviceId);
+    setSelectedTierForModal({ name: tierName, price: tierPrice });
+    setIsContactModalOpen(true);
+  };
+
   return (
     <div
-      ref={mainContainerRef}
-      className="relative min-h-screen bg-[#050505] text-[#ededed] selection:bg-[#a855f7]/40 selection:text-white font-sans overflow-x-hidden"
+      ref={mainRef}
+      className="relative min-h-screen bg-[#F5F1E9] text-[#171717] selection:bg-[#F15A35]/20 selection:text-[#0B0B0B] overflow-x-clip"
     >
-      {/* Intro Loading Screen */}
-      {introLoading && (
-        <IntroLoader
-          onComplete={() => {
-            setIntroLoading(false);
-          }}
-        />
-      )}
+      {/* Page-Loading Curtain */}
+      {introLoading && <IntroLoader onComplete={() => setIntroLoading(false)} />}
 
-      {/* Interactive Custom Cursor */}
+      {/* Subtle Cursor Interaction */}
       <CustomCursor />
 
-      {/* Top Floating Navigation */}
-      <Navbar
-        onOpenContact={() => setIsContactOpen(true)}
-      />
+      {/* Minimal 3-Zone Top Navigation */}
+      <Navbar onStartProject={() => scrollToSection('contact')} />
 
-      {/* 3D WebGL Canvas Scene in Background */}
-      <NexusWebGLScene />
-
-      {/* Cinematic Nature Terrarium Frame with Rocks & Bioluminescent Thistle Flora */}
-      <OrganicNatureFrame />
-
-      {/* Subtle Space Atmosphere Overlays */}
-      <div className="fixed inset-0 vignette-overlay z-[1] pointer-events-none" />
-      <div className="fixed inset-0 bg-noise opacity-25 z-[1] pointer-events-none" />
-
-      {/* ========================================================
-          1. HERO SECTION (Matching Video "BORN OF NATURE / DIGITAL EXPERIENCES")
-          ======================================================== */}
+      {/* =====================================================================
+          1. HERO — FULL-SCREEN INTERACTIVE 3D DIGITAL PRODUCT EXHIBITION
+             Scroll track allows the 3D smartphone & floating cards to transition
+             gracefully through spatial compositions before entering Portfolio.
+         ===================================================================== */}
       <section
         id="hero"
-        className="relative min-h-screen flex flex-col justify-between px-6 md:px-16 pt-28 pb-14 z-10 pointer-events-none"
+        ref={heroTrackRef}
+        className="relative h-[145vh] bg-[#F5F1E9]"
       >
-        {/* Upper Metadata */}
-        <div className="w-full max-w-7xl mx-auto flex flex-col md:flex-row items-start md:items-center justify-between gap-6 pointer-events-auto">
-          <div className="space-y-1">
-            <span className="text-[10px] font-mono-code tracking-[0.35em] text-purple-400 uppercase flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-purple-500 animate-pulse shadow-[0_0_8px_#a855f7]" />
-              CREATIVE TECHNOLOGY STUDIO &bull; BORN OF NATURE
-            </span>
-            <p className="text-xs font-mono-code text-neutral-400 tracking-wider">
-              {studioInfo.location}
-            </p>
+        <div className="sticky top-0 h-screen w-full overflow-hidden">
+          {/* Interactive Real-Time 3D WebGL Exhibition Canvas */}
+          <div className="absolute inset-0 z-0">
+            <HeroExhibition3D
+              selectedCardId={selectedCard?.id || null}
+              onSelectCard={(card) => setSelectedCard(card)}
+              onHoverCard={(card) => setHoveredCard(card)}
+              scrollProgressRef={scrollProgressRef}
+            />
           </div>
 
-          <div className="text-left md:text-right space-y-1">
-            <span className="text-[10px] font-mono-code tracking-[0.35em] text-neutral-400 uppercase block">
-              BUILT FOR THE FUTURE
-            </span>
-            <span className="text-xs font-mono-code text-purple-300">
-              {studioInfo.status}
-            </span>
-          </div>
-        </div>
+          {/* Left Editorial Typography & CTAs (pointer-events-none wrapper preserves 3D canvas interactivity) */}
+          <div className="relative z-10 h-full max-w-7xl mx-auto px-6 md:px-12 pt-24 pb-28 flex flex-col justify-between pointer-events-none">
+            <div className="max-w-xl space-y-6 my-auto">
+              <div className="space-y-3">
+                <p className="text-xs font-mono-code tracking-[0.22em] uppercase text-[#8A6F50]">
+                  Interactive 3D Digital Studio · {studioInfo.location}
+                </p>
 
-        {/* Center Typography Headline intersecting the 3D Lotus */}
-        <div className="my-auto py-8 md:py-16 select-none max-w-7xl mx-auto w-full">
-          <div className="grid grid-cols-1 lg:grid-cols-12 items-center gap-6">
-            {/* Left Headline Column */}
-            <div className="lg:col-span-6 space-y-4">
-              <h1 className="text-[14vw] lg:text-[7.5vw] font-serif-luxury font-light text-white tracking-tight leading-[0.88] gsap-reveal">
-                BORN OF
-              </h1>
-              <p className="text-xs md:text-sm font-mono-code text-purple-300/80 uppercase tracking-widest pl-1">
-                WE TRANSCEND DIMENSIONS
-              </p>
-            </div>
-
-            {/* Right Headline Column */}
-            <div className="lg:col-span-6 lg:text-right space-y-4">
-              <div className="text-[14vw] lg:text-[7.5vw] font-serif-luxury font-normal text-white tracking-tight leading-[0.88] gsap-reveal flex lg:justify-end items-baseline gap-3">
-                <span>NATURE</span>
-                <span className="w-3 h-3 md:w-4 md:h-4 rounded-full bg-[#a855f7] shadow-[0_0_20px_#a855f7]" />
+                <h1 className="font-editorial text-5xl sm:text-6xl md:text-7xl lg:text-[5.25rem] text-[#171717] leading-[0.95] tracking-[-0.02em]">
+                  <span className="block">{studioInfo.heroHeadlineLine1}</span>
+                  <span className="block text-[#171717]">{studioInfo.heroHeadlineLine2}</span>
+                </h1>
               </div>
-              <p className="text-xs md:text-sm font-mono-code text-neutral-400 uppercase tracking-widest pr-1">
-                DIGITAL CRAFT &bull; 2026
+
+              <div className="space-y-3 max-w-md bg-[#F5F1E9]/88 p-4 sm:p-0 sm:bg-transparent rounded-xl">
+                <p className="text-xs sm:text-sm font-semibold tracking-[0.08em] uppercase text-[#171717]">
+                  {studioInfo.heroSupportingHeadline}
+                </p>
+                <p className="text-sm sm:text-base text-[#4A453E] leading-relaxed">
+                  {studioInfo.heroDescription}
+                </p>
+              </div>
+
+              {/* Hero CTAs */}
+              <div className="flex flex-wrap items-center gap-3 pt-1 pointer-events-auto">
+                <button
+                  type="button"
+                  onClick={() => scrollToSection('work')}
+                  className="px-6 py-3 rounded-lg bg-[#171717] text-[#F5F1E9] hover:bg-[#F15A35] text-xs font-medium tracking-[0.12em] uppercase transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <span>EXPLORE OUR WORK</span>
+                  <ArrowUpRight className="w-4 h-4" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => scrollToSection('contact')}
+                  className="px-6 py-3 rounded-lg border border-[#171717]/25 bg-[#F5F1E9]/92 text-[#171717] hover:border-[#F15A35] hover:text-[#F15A35] text-xs font-medium tracking-[0.12em] uppercase transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  START A PROJECT
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Clicked 3D Floating Card Inspection Panel */}
+          {selectedCard && (
+            <div
+              role="dialog"
+              aria-label={`${selectedCard.title} details`}
+              className="absolute right-4 sm:right-8 bottom-24 z-30 w-[calc(100vw-2rem)] sm:w-[390px] rounded-2xl bg-[#171717] text-[#F5F1E9] border border-[#B69A78]/35 shadow-2xl p-6 space-y-5"
+            >
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <p className="text-[11px] font-mono-code uppercase tracking-wider text-[#F15A35]">
+                    {selectedCard.index} · {selectedCard.category}
+                  </p>
+                  <h2 className="font-editorial text-2xl sm:text-3xl text-[#F5F1E9] mt-1">
+                    {selectedCard.title}
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedCard(null)}
+                  aria-label="Return card to 3D orbit"
+                  className="p-1.5 rounded-lg text-[#B69A78] hover:text-[#F5F1E9] hover:bg-[#F5F1E9]/10 transition-colors cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <p className="text-sm text-[#CFC6B8] leading-relaxed">
+                {selectedCard.description}
               </p>
+
+              <div className="space-y-2 pt-2 border-t border-[#F5F1E9]/12">
+                {selectedCard.capabilities.map((cap) => (
+                  <div key={cap} className="flex items-start gap-2 text-xs text-[#EAE3D8]">
+                    <Check className="w-3.5 h-3.5 text-[#F15A35] shrink-0 mt-0.5" />
+                    <span>{cap}</span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => handleExploreServiceFromCard(selectedCard)}
+                  className="flex-1 py-2.5 px-4 rounded-lg bg-[#F15A35] text-[#FFFFFF] hover:bg-[#d94d2b] text-xs font-medium transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <span>{selectedCard.ctaLabel}</span>
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedCard(null)}
+                  aria-label="Reset 3D view"
+                  className="p-2.5 rounded-lg border border-[#F5F1E9]/20 text-[#EAE3D8] hover:border-[#F5F1E9] transition-colors cursor-pointer"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                </button>
+              </div>
             </div>
+          )}
+
+          {/* Collapsible Bottom 3D Exhibition Dock (Zero mid-viewport occlusion) */}
+          <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 w-[min(860px,92vw)] flex flex-col items-center pointer-events-none">
+            <button
+              type="button"
+              onClick={() => setDockExpanded((prev) => !prev)}
+              className="pointer-events-auto mb-1.5 px-3 py-1 rounded-t-lg bg-[#EAE3D8]/95 border border-b-0 border-[#171717]/12 text-[11px] font-mono-code text-[#4A453E] hover:text-[#171717] inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              {dockExpanded ? (
+                <>
+                  <ChevronDown className="w-3.5 h-3.5" />
+                  <span>Hide 3D Cards Index</span>
+                </>
+              ) : (
+                <>
+                  <ChevronUp className="w-3.5 h-3.5" />
+                  <span>Inspect 3D Cards ({exhibitionCardsData.length})</span>
+                </>
+              )}
+            </button>
+
+            {dockExpanded && (
+              <div className="pointer-events-auto w-full rounded-xl bg-[#FAF7F2]/95 border border-[#171717]/14 shadow-lg px-3 py-2 flex items-center justify-between gap-2 overflow-x-auto">
+                <div className="flex items-center gap-1.5">
+                  {exhibitionCardsData.map((card) => {
+                    const isSelected = selectedCard?.id === card.id;
+                    const isHovered = hoveredCard?.id === card.id;
+                    return (
+                      <button
+                        key={card.id}
+                        type="button"
+                        onClick={() =>
+                          setSelectedCard(isSelected ? null : card)
+                        }
+                        className={`px-3 py-1.5 rounded-lg text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                          isSelected
+                            ? 'bg-[#F15A35] text-[#FFFFFF] font-medium'
+                            : isHovered
+                            ? 'bg-[#171717] text-[#F5F1E9]'
+                            : 'text-[#3D3933] hover:bg-[#EAE3D8]'
+                        }`}
+                      >
+                        <span className="font-mono-code mr-1.5 opacity-70">{card.index}</span>
+                        <span>{card.category}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {selectedCard && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCard(null)}
+                    className="px-2.5 py-1.5 rounded-lg text-[11px] font-mono-code text-[#57524A] hover:text-[#171717] whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    Reset
+                  </button>
+                )}
+              </div>
+            )}
           </div>
-        </div>
-
-        {/* Bottom Bar: Supporting Statement + CTA Buttons (From Video Layout) */}
-        <div className="w-full max-w-7xl mx-auto flex flex-col lg:flex-row items-start lg:items-end justify-between gap-8 pt-6 border-t border-white/10 pointer-events-auto">
-          <div className="max-w-xl space-y-4">
-            <p className="text-xs md:text-sm text-neutral-300 font-light leading-relaxed">
-              Where the organic meets the digital, transforming visions into masterpieces that inspire and endure.
-            </p>
-            <div className="flex flex-wrap items-center gap-4">
-              <button
-                onClick={() => {
-                  audio.playClick();
-                  setIsContactOpen(true);
-                }}
-                data-cursor="start"
-                onMouseEnter={() => audio.playHover()}
-                className="px-6 py-3 rounded-full bg-white text-black font-syne font-bold text-xs uppercase tracking-widest hover:bg-[#a855f7] hover:text-white transition-all flex items-center gap-2 shadow-[0_0_25px_rgba(255,255,255,0.2)] cursor-pointer"
-              >
-                <span>GET STARTED</span>
-                <ArrowUpRight className="w-3.5 h-3.5" />
-              </button>
-
-              <button
-                onClick={() => scrollToSection('work')}
-                onMouseEnter={() => audio.playHover()}
-                data-cursor="explore"
-                className="px-6 py-3 rounded-full border border-white/20 hover:border-white/40 bg-white/5 text-neutral-200 hover:text-white font-mono-code text-xs uppercase tracking-wider transition-all cursor-pointer"
-              >
-                EXPLORE OUR WORK
-              </button>
-            </div>
-          </div>
-
-          {/* Quick Contact Badge */}
-          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 p-4 rounded-2xl glass-panel text-xs font-mono-code text-neutral-300">
-            <div>
-              <span className="text-[10px] text-purple-400 block uppercase tracking-widest">FOUNDER</span>
-              <span className="text-white font-semibold">{studioInfo.founder}</span>
-            </div>
-            <div className="hidden sm:block w-[1px] h-8 bg-white/10" />
-            <div>
-              <span className="text-[10px] text-purple-400 block uppercase tracking-widest">DIRECT EMAIL</span>
-              <a href={`mailto:${studioInfo.email}`} className="text-neutral-300 hover:text-purple-300 transition-colors">
-                {studioInfo.email}
-              </a>
-            </div>
-          </div>
-        </div>
-
-        {/* Scroll Indicator */}
-        <div className="w-full flex justify-center pt-8 pointer-events-auto">
-          <button
-            onClick={() => scrollToSection('intro')}
-            className="flex flex-col items-center gap-2 opacity-60 hover:opacity-100 transition-opacity cursor-pointer"
-          >
-            <span className="text-[9px] font-mono-code uppercase tracking-[0.3em] text-neutral-400">
-              SCROLL TO EXPLORE
-            </span>
-            <ChevronDown className="w-4 h-4 text-purple-400 animate-bounce" />
-          </button>
         </div>
       </section>
 
-      {/* ========================================================
-          2. STUDIO INTRODUCTION
-          ======================================================== */}
-      <section id="intro" className="relative z-10 py-32 px-6 md:px-16 max-w-6xl mx-auto">
-        <div className="p-8 md:p-16 rounded-3xl glass-panel border border-white/10 space-y-8 text-center gsap-reveal">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-purple-500/10 border border-purple-500/20 text-xs font-mono-code text-purple-300 uppercase tracking-widest">
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>STUDIO INTRODUCTION &bull; LUCKNOW, UTTAR PRADESH</span>
-          </div>
+      {/* =====================================================================
+          2. PORTFOLIO — EDITORIAL DEMO CONCEPTS
+         ===================================================================== */}
+      <PortfolioSection onSelectProject={(p) => setSelectedProject(p)} />
 
-          <h2 className="text-3xl md:text-6xl font-serif-luxury font-light text-white leading-tight max-w-4xl mx-auto">
-            "{studioInfo.introStatement}"
-          </h2>
-
-          <p className="text-sm md:text-base text-neutral-300 max-w-2xl mx-auto font-light leading-relaxed">
-            Based in Lucknow, Uttar Pradesh, India, <strong>Tameem Nexus Studio</strong> is an independent creative technology studio delivering high-precision websites, applications, and automated software solutions tailored for forward-thinking brands and organizations.
-          </p>
-
-          <div className="pt-4 flex items-center justify-center gap-6 text-xs font-mono-code text-neutral-400">
-            <span>&bull; DESIGN</span>
-            <span>&bull; TECHNOLOGY</span>
-            <span>&bull; MOTION</span>
-            <span>&bull; AI & AUTOMATION</span>
-          </div>
-        </div>
-      </section>
-
-      {/* ========================================================
-          3. SERVICES & PRICING SECTION (All 8 Disciplines)
-          ======================================================== */}
+      {/* =====================================================================
+          3. SERVICES — 3D INTERACTIVE SHOWCASE + UNAVAILABLE DISCIPLINES
+         ===================================================================== */}
       <ServicesSection
+        activeServiceId={activeServiceId}
+        onActiveServiceChange={(id) => setActiveServiceId(id)}
         onOpenDemo={(service) => setSelectedDemoService(service)}
         onOpenPricing={(service) => setSelectedPricingService(service)}
-        onOpenNotify={(service) => setSelectedNotifyService(service)}
-        onOpenContact={(serviceId) => handleOpenContactWithService(serviceId)}
+        onStartEnquiryWithService={handleStartEnquiryWithService}
       />
 
-      {/* ========================================================
-          4. SELECTED WORK / PROJECTS SHOWCASE
-          ======================================================== */}
-      <section id="work" className="relative z-10 py-32 px-6 md:px-16 max-w-7xl mx-auto">
-        <div className="mb-20 flex flex-col md:flex-row md:items-end justify-between gap-6">
-          <div className="space-y-4">
-            <div className="flex items-center gap-2 text-xs font-mono-code text-purple-400 uppercase tracking-widest">
-              <Layers className="w-4 h-4" />
-              <span>SELECTED WORK &bull; FEATURED PROJECTS</span>
-            </div>
-            <h2 className="text-4xl md:text-7xl font-cinzel font-light text-white leading-none">
-              SELECTED<br />PROJECTS.
-            </h2>
-          </div>
-          <p className="text-xs md:text-sm text-neutral-400 max-w-md">
-            A showcase of modern websites, interactive 3D digital experiences, AI platforms, and automated software systems.
-          </p>
-        </div>
+      {/* =====================================================================
+          4. ABOUT THE STUDIO — DARK CHARCOAL CONTRAST SECTION
+         ===================================================================== */}
+      <AboutStudioSection onStartProject={() => scrollToSection('contact')} />
 
-        {/* Large Cinematic Project Cards with Attached Imagery */}
-        <div className="space-y-12">
-          {projectsData.map((project, idx) => (
-            <div
-              key={project.id}
-              onClick={() => {
-                audio.playClick();
-                setSelectedProject(project);
-              }}
-              data-cursor="view"
-              onMouseEnter={() => audio.playHover()}
-              className="group relative cursor-pointer overflow-hidden rounded-3xl glass-panel p-6 sm:p-8 md:p-10 border border-white/10 hover:border-purple-500/60 transition-all duration-500 hover:bg-white/[0.03]"
-            >
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-                {/* Visual Image Preview Column */}
-                <div className="lg:col-span-5 order-2 lg:order-1 relative overflow-hidden rounded-2xl border border-white/10 group-hover:border-purple-500/40 bg-black/60 aspect-[16/10] sm:aspect-[16/9] lg:aspect-[4/3] transition-all duration-500 shadow-2xl">
-                  <ProjectVisualRenderer project={project} />
-                  
-                  {/* Floating Overlay Pill */}
-                  <div className="absolute top-3 left-3 flex items-center gap-2 px-3 py-1 rounded-full bg-black/70 backdrop-blur-md border border-white/15 text-[10px] font-mono-code text-purple-300 uppercase tracking-wider z-20 pointer-events-none">
-                    <span className="w-1.5 h-1.5 rounded-full bg-purple-400 animate-pulse" />
-                    <span>0{idx + 1} &bull; {project.category}</span>
-                  </div>
+      {/* =====================================================================
+          5. PROCESS — 01 DISCOVER THROUGH 05 DELIVERY
+         ===================================================================== */}
+      <ProcessSection />
 
-                  <div className="absolute bottom-3 right-3 px-3 py-1 rounded-full bg-black/80 backdrop-blur-md border border-white/15 text-[10px] font-mono-code text-neutral-300 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center gap-1.5 z-20 pointer-events-none">
-                    <span>VIEW CASE</span>
-                    <ArrowUpRight className="w-3 h-3 text-purple-400" />
-                  </div>
-                </div>
+      {/* =====================================================================
+          6. CONTACT AND BACKEND-CONNECTED PROJECT ENQUIRY
+         ===================================================================== */}
+      <ContactSection preselectedProjectType={preselectedEnquiryType} />
 
-                {/* Content & Metadata Column */}
-                <div className="lg:col-span-7 order-1 lg:order-2 space-y-5">
-                  <div className="flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-3 text-xs font-mono-code text-purple-400 uppercase tracking-widest">
-                      <span>0{idx + 1}</span>
-                      <span>&bull;</span>
-                      <span>{project.category}</span>
-                      <span>&bull;</span>
-                      <span>{project.year}</span>
-                    </div>
-
-                    <div className="p-3 rounded-full border border-white/15 group-hover:border-purple-500 group-hover:bg-purple-500 group-hover:text-black text-white transition-all duration-300">
-                      <ArrowUpRight className="w-4 h-4 group-hover:rotate-45 transition-transform duration-300" />
-                    </div>
-                  </div>
-
-                  <h3 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-cinzel font-normal text-white group-hover:text-purple-300 transition-colors">
-                    {project.title}
-                  </h3>
-
-                  <p className="text-sm md:text-base text-neutral-300 leading-relaxed font-light">
-                    {project.description}
-                  </p>
-
-                  {/* Quick Metrics Bar */}
-                  <div className="grid grid-cols-3 gap-3 p-4 rounded-xl bg-white/[0.03] border border-white/10 group-hover:border-purple-500/20 transition-colors">
-                    {project.stats.map((stat, sIdx) => (
-                      <div key={sIdx} className="space-y-0.5">
-                        <span className="text-[9px] font-mono-code text-neutral-400 uppercase tracking-widest block truncate">
-                          {stat.label}
-                        </span>
-                        <span className="text-sm sm:text-base md:text-lg font-syne font-bold text-purple-200 block">
-                          {stat.value}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-
-                  {/* Tech Tags */}
-                  <div className="flex flex-wrap gap-2 pt-1">
-                    {project.tags.map((tag, tIdx) => (
-                      <span
-                        key={tIdx}
-                        className="px-3 py-1 rounded-full bg-white/5 border border-white/10 text-xs font-mono-code text-neutral-300 group-hover:border-purple-500/30 transition-colors"
-                      >
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* ========================================================
-          5. 3D / INTERACTIVE TECHNOLOGY SECTION
-          ======================================================== */}
-      <section id="interactive-3d" className="relative z-10 py-32 px-6 md:px-16 max-w-7xl mx-auto">
-        <div className="p-8 md:p-14 rounded-3xl glass-panel-glow border border-purple-500/30 space-y-10">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-            {/* Left Content Column */}
-            <div className="lg:col-span-6 space-y-6">
-              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-purple-500/10 border border-purple-500/30 text-xs font-mono-code text-purple-300 uppercase tracking-widest">
-                <Cpu className="w-3.5 h-3.5" />
-                <span>INTERACTIVE TECHNOLOGY &bull; 3D NEXUS CORE</span>
-              </div>
-
-              <h2 className="text-3xl md:text-5xl lg:text-6xl font-serif-luxury font-light text-white leading-tight">
-                SPATIAL CRAFT IN MOTION.
-              </h2>
-
-              <p className="text-sm md:text-base text-neutral-300 font-light leading-relaxed">
-                Our WebGL 3D environment responds directly to cursor movement, scroll velocity, and viewport depth. Move your mouse across the interactive simulation to trigger kinetic ribbons, orbital gyroscope rings, and real-time volumetric light refractions.
+      {/* =====================================================================
+          7. QUIET EDITORIAL FOOTER
+         ===================================================================== */}
+      <footer className="bg-[#0B0B0B] text-[#F5F1E9] pt-16 pb-12 px-6 md:px-12 border-t border-[#F5F1E9]/10">
+        <div className="max-w-7xl mx-auto space-y-12">
+          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-8 pb-10 border-b border-[#F5F1E9]/12">
+            <div className="space-y-1.5">
+              <p className="font-editorial text-2xl sm:text-3xl tracking-tight text-[#F5F1E9]">
+                TAMEEM NEXUS STUDIO
               </p>
-
-              {/* 3 Telemetry Stats */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 text-xs font-mono-code text-neutral-300">
-                <div className="p-3.5 rounded-xl bg-white/[0.03] border border-white/10 hover:border-purple-500/30 transition-colors">
-                  <span className="text-purple-400 block mb-1 text-[10px]">CURSOR REACTIVITY</span>
-                  <span className="text-[11px] text-white">Gyro & Parallax Lerp</span>
-                </div>
-                <div className="p-3.5 rounded-xl bg-white/[0.03] border border-white/10 hover:border-purple-500/30 transition-colors">
-                  <span className="text-cyan-400 block mb-1 text-[10px]">GRAPHICS ENGINE</span>
-                  <span className="text-[11px] text-white">Three.js & WebGL 2.0</span>
-                </div>
-                <div className="p-3.5 rounded-xl bg-white/[0.03] border border-white/10 hover:border-purple-500/30 transition-colors">
-                  <span className="text-emerald-400 block mb-1 text-[10px]">FRAME STABILITY</span>
-                  <span className="text-[11px] text-white">60 FPS Hardware-Sync</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Right Visual / Kinetic Simulation Column */}
-            <div className="lg:col-span-6">
-              <SpatialCraftVisual />
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ========================================================
-          6. PROCESS SECTION (4-Step Flow)
-          ======================================================== */}
-      <section id="process" className="relative z-10 py-32 px-6 md:px-16 max-w-7xl mx-auto">
-        <div className="mb-20 space-y-4 text-center max-w-2xl mx-auto">
-          <div className="flex items-center justify-center gap-2 text-xs font-mono-code text-purple-400 uppercase tracking-widest">
-            <Compass className="w-4 h-4" />
-            <span>STRUCTURED METHODOLOGY &bull; 4 PHASES</span>
-          </div>
-          <h2 className="text-4xl md:text-7xl font-cinzel font-light text-white leading-tight">
-            OUR PROCESS.
-          </h2>
-          <p className="text-xs md:text-sm text-neutral-400">
-            A clear, transparent 4-step framework from initial discovery to final deployment.
-          </p>
-        </div>
-
-        {/* 4 Steps Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          {processSteps.map((step) => (
-            <div
-              key={step.number}
-              className="p-8 rounded-2xl glass-panel border border-white/10 hover:border-purple-500/40 transition-all duration-300 flex flex-col justify-between space-y-6 group"
-            >
-              <div className="space-y-4">
-                <span className="text-4xl font-syne font-bold text-purple-400/40 group-hover:text-purple-400 transition-colors">
-                  {step.number}
-                </span>
-                <h3 className="text-xl font-cinzel font-normal text-white">
-                  {step.title}
-                </h3>
-                <span className="text-[10px] font-mono-code text-purple-300 block uppercase tracking-wider">
-                  {step.tagline}
-                </span>
-                <p className="text-xs text-neutral-300 leading-relaxed font-light">
-                  {step.description}
-                </p>
-              </div>
-
-              <div className="pt-4 border-t border-white/10 space-y-1.5">
-                <span className="text-[9px] font-mono-code text-neutral-400 uppercase tracking-widest block">
-                  KEY DELIVERABLE
-                </span>
-                <span className="text-xs font-mono-code text-purple-300 block">
-                  {step.deliverables[0]}
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* ========================================================
-          6.5 CLIENT REVIEWS & GENUINE TESTIMONIALS (18+ VERIFIED)
-          ======================================================== */}
-      <ReviewsSection onOpenContact={() => setIsContactOpen(true)} />
-
-      {/* ========================================================
-          7. ABOUT THE STUDIO & WHY CHOOSE TAMEEM NEXUS STUDIO
-          ======================================================== */}
-      <section id="about" className="relative z-10 py-32 px-6 md:px-16 max-w-7xl mx-auto">
-        <div className="p-8 md:p-14 rounded-3xl glass-panel border border-white/10 space-y-12">
-          {/* Header Grid: Content Left + Artwork Column Right */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-            {/* Left Content Column */}
-            <div className="lg:col-span-7 space-y-6">
-              <div className="flex items-center gap-2 text-xs font-mono-code text-purple-400 uppercase tracking-widest">
-                <Sparkles className="w-4 h-4" />
-                <span>ABOUT TAMEEM NEXUS STUDIO</span>
-              </div>
-
-              <h2 className="text-3xl md:text-5xl lg:text-6xl font-serif-luxury font-light text-white leading-tight">
-                {studioInfo.aboutHeading}
-              </h2>
-
-              <p className="text-sm md:text-base text-neutral-300 leading-relaxed font-light">
-                {studioInfo.aboutDescription}
+              <p className="text-xs font-mono-code text-[#B69A78]">
+                {studioInfo.founder} · {studioInfo.location}
               </p>
-
-              {/* Fast Capability Pills */}
-              <div className="flex flex-wrap gap-2 pt-2 text-[11px] font-mono-code text-neutral-300">
-                <span className="px-3 py-1 rounded-full bg-white/5 border border-white/10">SPATIAL COMPUTING</span>
-                <span className="px-3 py-1 rounded-full bg-white/5 border border-white/10">OPTICAL REFRACTION</span>
-                <span className="px-3 py-1 rounded-full bg-white/5 border border-white/10">AI & AUTOMATION</span>
-                <span className="px-3 py-1 rounded-full bg-white/5 border border-white/10">DIGITAL ARCHITECTURE</span>
-              </div>
             </div>
 
-            {/* Right Artwork Visual Column */}
-            <div className="lg:col-span-5">
-              <CreativePointOfViewVisual />
-            </div>
-          </div>
-
-          {/* 4 Core Pillars Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-8 border-t border-white/10">
-            {whyChooseTNS.map((pillar) => (
-              <div key={pillar.number} className="p-6 rounded-2xl bg-white/[0.02] border border-white/5 space-y-2 hover:border-purple-500/30 transition-colors">
-                <div className="flex items-center gap-3">
-                  <span className="text-xs font-mono-code text-purple-400 font-bold">{pillar.number}</span>
-                  <h3 className="text-base font-cinzel text-white">{pillar.title}</h3>
-                </div>
-                <p className="text-xs text-neutral-300 font-light leading-relaxed pl-7">
-                  {pillar.description}
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ========================================================
-          8. ABOUT FOUNDER SECTION
-          ======================================================== */}
-      <section id="founder" className="relative z-10 py-32 px-6 md:px-16 max-w-5xl mx-auto">
-        <div className="p-8 md:p-14 rounded-3xl glass-panel border border-white/10 flex flex-col md:flex-row items-start md:items-center justify-between gap-10">
-          <div className="space-y-4 max-w-xl">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-purple-500/10 border border-purple-500/20 text-xs font-mono-code text-purple-300 uppercase tracking-widest">
-              <User className="w-3.5 h-3.5" />
-              <span>STUDIO LEADERSHIP</span>
-            </div>
-
-            <div>
-              <h2 className="text-3xl md:text-5xl font-cinzel font-normal text-white">
-                {studioInfo.founder}
-              </h2>
-              <div className="text-sm font-mono-code text-purple-300 tracking-wider mt-1 uppercase">
-                FOUNDER, TAMEEM NEXUS STUDIO
-              </div>
-            </div>
-
-            <p className="text-xs md:text-sm text-neutral-300 font-light leading-relaxed">
-              Leading the creative and technical vision at Tameem Nexus Studio. Directing the design, development, and execution of modern web experiences, mobile applications, software automations, and AI integrations.
-            </p>
-
-            <div className="pt-2 flex flex-col sm:flex-row items-start sm:items-center gap-4 text-xs font-mono-code text-neutral-400">
-              <div className="flex items-center gap-2">
-                <MapPin className="w-3.5 h-3.5 text-purple-400" />
-                <span>{studioInfo.location}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Mail className="w-3.5 h-3.5 text-purple-400" />
-                <a href={`mailto:${studioInfo.email}`} className="hover:text-purple-300 transition-colors">
-                  {studioInfo.email}
-                </a>
-              </div>
-            </div>
-          </div>
-
-          {/* Founder Emblem / Monogram Card */}
-          <div className="shrink-0 p-8 rounded-2xl bg-black/60 border border-white/10 flex flex-col items-center justify-center space-y-4 text-center">
-            <Logo size="lg" variant="symbol" />
-            <div className="space-y-0.5">
-              <span className="text-xs font-syne font-bold text-white block tracking-wider">
-                MOHAMMAD TAMEEM IMRAN
-              </span>
-              <span className="text-[10px] font-mono-code text-purple-400 block tracking-widest uppercase">
-                FOUNDER
-              </span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ========================================================
-          9. CONTACT SECTION
-          ======================================================== */}
-      <section id="contact" className="relative z-10 py-32 px-6 md:px-16 max-w-5xl mx-auto text-center">
-        <div className="space-y-8">
-          <div className="inline-flex items-center gap-2 text-xs font-mono-code text-purple-400 uppercase tracking-widest">
-            <Send className="w-4 h-4" />
-            <span>LET'S TALK &bull; DIRECT CONTACT</span>
-          </div>
-
-          <h2 className="text-4xl md:text-8xl font-serif-luxury font-light text-white leading-none tracking-tight">
-            {studioInfo.contactHeading}
-          </h2>
-
-          <p className="text-sm md:text-base text-neutral-300 max-w-xl mx-auto font-light">
-            Ready to build a modern website, mobile app, automation pipeline, or AI solution? Get in touch with us today.
-          </p>
-
-          {/* Contact Details Box */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-2xl mx-auto p-6 rounded-2xl glass-panel border border-white/10 text-xs font-mono-code text-neutral-300">
-            <div className="flex flex-col items-center gap-2">
-              <MapPin className="w-4 h-4 text-purple-400" />
-              <span className="text-[10px] text-neutral-400 uppercase tracking-widest">LOCATION</span>
-              <span className="text-white">{studioInfo.location}</span>
-            </div>
-
-            <div className="flex flex-col items-center gap-2">
-              <Phone className="w-4 h-4 text-purple-400" />
-              <span className="text-[10px] text-neutral-400 uppercase tracking-widest">PHONE</span>
-              <a href={`tel:${studioInfo.phoneRaw}`} className="text-white hover:text-purple-300 transition-colors">
-                {studioInfo.phone}
-              </a>
-            </div>
-
-            <div className="flex flex-col items-center gap-2">
-              <Mail className="w-4 h-4 text-purple-400" />
-              <span className="text-[10px] text-neutral-400 uppercase tracking-widest">EMAIL</span>
-              <a href={`mailto:${studioInfo.email}`} className="text-white hover:text-purple-300 transition-colors truncate max-w-full">
-                {studioInfo.email}
-              </a>
-            </div>
-          </div>
-
-          {/* Primary Action Button */}
-          <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-4">
-            <button
-              onClick={() => {
-                audio.playClick();
-                setIsContactOpen(true);
-              }}
-              data-cursor="start"
-              onMouseEnter={() => audio.playHover()}
-              className="px-10 py-4 rounded-full bg-white text-black font-syne font-bold text-xs uppercase tracking-widest hover:bg-[#a855f7] hover:text-white transition-all transform hover:scale-105 shadow-[0_0_35px_rgba(255,255,255,0.25)] flex items-center gap-3 cursor-pointer"
+            <nav
+              aria-label="Footer navigation"
+              className="flex flex-wrap items-center gap-6 text-xs font-medium tracking-[0.14em] text-[#BDB5A9]"
             >
-              <span>START A CONVERSATION</span>
-              <ArrowUpRight className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {/* ========================================================
-          10. FOOTER
-          ======================================================== */}
-      <footer className="relative z-10 border-t border-white/10 bg-[#030305] pt-20 pb-12 px-6 md:px-16">
-        <div className="max-w-7xl mx-auto space-y-16">
-          {/* Upper Footer: Logo + Navigation Links */}
-          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-8">
-            <Logo size="lg" />
-
-            <nav className="flex flex-wrap items-center gap-6 text-xs font-mono-code uppercase tracking-widest text-neutral-400">
-              <button onClick={() => scrollToSection('work')} className="hover:text-white transition-colors cursor-pointer">
+              <button
+                type="button"
+                onClick={() => scrollToSection('work')}
+                className="hover:text-[#F5F1E9] transition-colors cursor-pointer"
+              >
                 WORK
               </button>
-              <button onClick={() => scrollToSection('services')} className="hover:text-white transition-colors cursor-pointer">
+              <button
+                type="button"
+                onClick={() => scrollToSection('services')}
+                className="hover:text-[#F5F1E9] transition-colors cursor-pointer"
+              >
                 SERVICES
               </button>
-              <button onClick={() => scrollToSection('reviews')} className="hover:text-white transition-colors cursor-pointer">
-                REVIEWS
+              <button
+                type="button"
+                onClick={() => scrollToSection('studio')}
+                className="hover:text-[#F5F1E9] transition-colors cursor-pointer"
+              >
+                STUDIO
               </button>
-              <button onClick={() => scrollToSection('about')} className="hover:text-white transition-colors cursor-pointer">
-                ABOUT
+              <button
+                type="button"
+                onClick={() => scrollToSection('process')}
+                className="hover:text-[#F5F1E9] transition-colors cursor-pointer"
+              >
+                PROCESS
               </button>
-              <button onClick={() => scrollToSection('contact')} className="hover:text-white transition-colors cursor-pointer">
+              <button
+                type="button"
+                onClick={() => scrollToSection('contact')}
+                className="hover:text-[#F5F1E9] transition-colors cursor-pointer"
+              >
                 CONTACT
               </button>
+              {!user && (
+                <button
+                  type="button"
+                  onClick={() => setAuthModalOpen(true)}
+                  className="text-[#B69A78] hover:text-[#F15A35] transition-colors cursor-pointer"
+                >
+                  ACCOUNT SIGN IN
+                </button>
+              )}
             </nav>
           </div>
 
-          {/* Large Editorial Statement */}
-          <div className="py-8 border-y border-white/10 select-none">
-            <div className="text-3xl md:text-6xl font-cinzel font-light text-neutral-400/80 tracking-wider">
-              TAMEEM NEXUS STUDIO
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs font-mono-code text-[#8E867B]">
+            <div className="flex flex-wrap items-center gap-4">
+              <a
+                href={studioInfo.whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-[#F5F1E9] transition-colors"
+              >
+                WhatsApp: {studioInfo.whatsappNumber}
+              </a>
+              <span aria-hidden="true">·</span>
+              <a
+                href={`tel:${studioInfo.phoneRaw}`}
+                className="hover:text-[#F5F1E9] transition-colors"
+              >
+                Phone: {studioInfo.phoneNumber}
+              </a>
+              <span aria-hidden="true">·</span>
+              <a
+                href={`mailto:${studioInfo.email}`}
+                className="hover:text-[#F5F1E9] transition-colors"
+              >
+                {studioInfo.email}
+              </a>
             </div>
-            <div className="text-xs md:text-sm font-mono-code text-neutral-500 uppercase tracking-[0.3em] mt-2">
-              DESIGN &bull; TECHNOLOGY &bull; AI &bull; DIGITAL EXPERIENCES
-            </div>
-          </div>
-
-          {/* Absolute Bottom End: Founder & Copyright */}
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs font-mono-code text-neutral-400">
-            <div>
-              <span className="text-white font-semibold">{studioInfo.founder}</span>
-              <span className="text-neutral-500 ml-2">— {studioInfo.founderTitle}</span>
-            </div>
-
-            <div className="text-neutral-500">
-              {studioInfo.copyright}
-            </div>
+            <p>{studioInfo.copyright}</p>
           </div>
         </div>
       </footer>
 
-      {/* Floating Nexus AI Business Assistant */}
+      {/* Preserved Nexus AI Assistant */}
       <NexusAIAssistant
-        onOpenProjectModal={() => setIsContactOpen(true)}
-        onOpenPricingModal={() => {
-          setSelectedPricingService(servicesData[0] as any);
-        }}
-        onNavigateSection={(secId) => scrollToSection(secId)}
+        onOpenProjectModal={() => scrollToSection('contact')}
+        onOpenPricingModal={() => setSelectedPricingService(servicesDataFull[0])}
+        onNavigateSection={(id) => scrollToSection(id)}
       />
 
-      {/* User Profile & Account Modal */}
-      <ProfileModal />
+      {/* Preserved Modals & Authentication Flows */}
+      {authModalOpen && (
+        <div className="fixed inset-0 z-[110] overflow-y-auto bg-[#0B0B0B]/85">
+          <button
+            type="button"
+            onClick={() => setAuthModalOpen(false)}
+            aria-label="Close sign in screen"
+            className="fixed top-5 right-5 z-[120] p-2.5 rounded-full bg-[#F5F1E9] text-[#171717] hover:bg-[#F15A35] hover:text-white transition-colors cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+          <AuthScreen onAuthenticated={() => setAuthModalOpen(false)} />
+        </div>
+      )}
 
-      {/* Admin Dashboard Modal */}
+      <ProfileModal />
       <AdminDashboardModal />
 
-      {/* Project Detail Modal */}
       <ProjectModal
         project={selectedProject}
         onClose={() => setSelectedProject(null)}
-        onOpenContact={() => setIsContactOpen(true)}
+        onOpenContact={(category) => {
+          if (category) setPreselectedEnquiryType(category);
+          scrollToSection('contact');
+        }}
       />
 
-      {/* Interactive Service Demo Modal */}
       <DemoModal
         service={selectedDemoService}
         isOpen={Boolean(selectedDemoService)}
@@ -793,11 +522,10 @@ function MainStudioExperience() {
         }}
         onOpenContact={(serviceId) => {
           setSelectedDemoService(null);
-          handleOpenContactWithService(serviceId);
+          handleOpenContactModalWithService(serviceId);
         }}
       />
 
-      {/* Transparent Service Pricing Modal */}
       <PricingModal
         service={selectedPricingService}
         isOpen={Boolean(selectedPricingService)}
@@ -812,26 +540,14 @@ function MainStudioExperience() {
         }}
       />
 
-      {/* Upcoming Service Notify Modal */}
-      <NotifyMeModal
-        service={selectedNotifyService}
-        isOpen={Boolean(selectedNotifyService)}
-        onClose={() => setSelectedNotifyService(null)}
-        onOpenContact={(serviceId) => {
-          setSelectedNotifyService(null);
-          handleOpenContactWithService(serviceId);
-        }}
-      />
-
-      {/* Start a Project / Contact Modal */}
       <ContactModal
-        isOpen={isContactOpen}
+        isOpen={isContactModalOpen}
         onClose={() => {
-          setIsContactOpen(false);
-          setSelectedTierForContact(undefined);
+          setIsContactModalOpen(false);
+          setSelectedTierForModal(undefined);
         }}
-        defaultService={selectedServiceForContact}
-        defaultTier={selectedTierForContact}
+        defaultService={selectedServiceForModal}
+        defaultTier={selectedTierForModal}
       />
     </div>
   );
@@ -844,4 +560,3 @@ export default function App() {
     </AuthProvider>
   );
 }
-

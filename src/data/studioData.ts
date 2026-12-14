@@ -15,15 +15,19 @@ export interface ProjectItem {
   id: string;
   title: string;
   category: string;
+  conceptLabel: string;
+  isDemoConcept: boolean;
   year: string;
   client: string;
   description: string;
   impact: string;
+  architectureNotes: string;
   tags: string[];
   stats: { label: string; value: string }[];
   accentColor: string;
   image: string;
   imageAlt: string;
+  deviceFrame: 'browser' | 'mobile' | 'spatial' | 'workflow';
 }
 
 export interface ProcessStep {
@@ -34,248 +38,411 @@ export interface ProcessStep {
   deliverables: string[];
 }
 
+export interface ExhibitionCardSpec {
+  id: string;
+  index: string;
+  category: string;
+  title: string;
+  subtitle: string;
+  description: string;
+  capabilities: string[];
+  serviceId: string;
+  ctaLabel: string;
+  theme: 'ivory' | 'charcoal' | 'cream' | 'obsidian';
+}
+
 export const studioInfo = {
-  name: "TAMEEM NEXUS STUDIO",
-  founder: "MOHAMMAD TAMEEM IMRAN",
-  founderTitle: "Founder — Tameem Nexus Studio",
-  location: "Lucknow, Uttar Pradesh, India",
-  phone: "+91 89572 17120",
-  phoneRaw: "+918957217120",
-  email: "tameemimran253@gmail.com",
-  heroHeading: "WE BUILD DIGITAL EXPERIENCES THAT MOVE.",
-  heroStatement: "Tameem Nexus Studio creates modern websites, applications, software experiences, automation systems, AI-powered solutions and interactive digital experiences.",
-  introStatement: "We combine technology, design and motion to create digital experiences with purpose.",
-  aboutHeading: "TECHNOLOGY WITH A CREATIVE POINT OF VIEW.",
-  aboutDescription: "Tameem Nexus Studio focuses on combining design, technology, AI, software development and interactive experiences to build digital products with lasting impact.",
-  contactHeading: "LET'S BUILD SOMETHING NEXT.",
-  status: "ACCEPTING NEW COMMISSIONS",
-  copyright: "© 2026 Tameem Nexus Studio. All rights reserved."
+  name: 'TAMEEM NEXUS STUDIO',
+  founder: 'Mohammad Tameem Imran',
+  founderTitle: 'Founder & Creative Technologist',
+  location: 'Lucknow, Uttar Pradesh, India',
+  phone: '+91 89572 17120',
+  phoneNumber: '8957217120',
+  phoneRaw: '+918957217120',
+  whatsapp: '+91 75058 56967',
+  whatsappNumber: '7505856967',
+  whatsappRaw: '+917505856967',
+  whatsappUrl: 'https://wa.me/917505856967',
+  email: 'tameemimran253@gmail.com',
+  heroHeadlineLine1: 'TAMEEM',
+  heroHeadlineLine2: 'NEXUS STUDIO',
+  heroSupportingHeadline: 'WE CREATE DIGITAL EXPERIENCES THAT MOVE IDEAS FORWARD.',
+  heroDescription:
+    'Web development, intelligent applications, software automation, and AI-powered experiences.',
+  aboutTitle: 'A NEW PERSPECTIVE ON DIGITAL CREATION.',
+  aboutDescription:
+    'Tameem Nexus Studio is a digital technology and creative development studio crafting custom websites, mobile applications, workflow automation systems, and intelligent AI interfaces. We approach software like industrial design—balancing structural clarity, tactile motion, and dependable full-stack engineering.',
+  contactHeading: 'Start a Project Enquiry',
+  copyright: '© 2026 Tameem Nexus Studio. All rights reserved.',
 };
 
-export const servicesData: ServiceItem[] = [
+export const exhibitionCardsData: ExhibitionCardSpec[] = [
   {
-    id: "web-dev",
-    number: "01",
-    title: "WEB DEVELOPMENT",
-    subtitle: "DIGITAL EXPERIENCES THAT MOVE.",
-    tagline: "High-Performance Modern Web Architecture",
-    description: "Bespoke digital platforms built with modern web technologies, responsive layouts, fast load speeds, and clean full-stack infrastructure.",
-    technologies: ["React", "TypeScript", "Tailwind CSS", "Three.js / WebGL", "Node.js", "Vite"],
-    features: ["Sub-second page speeds", "Interactive 3D integration", "Responsive mobile-first layouts", "SEO-optimized structure", "Clean, maintainable code"],
-    metrics: "Optimized Performance",
-    ctaText: "START WEB PROJECT"
+    id: 'card-web',
+    index: '01',
+    category: 'Website Preview',
+    title: 'Editorial Web Architecture',
+    subtitle: 'Interactive browser systems built with React, TypeScript, and Three.js',
+    description:
+      'Responsive full-stack websites combining sculptural editorial typography, real-time 3D WebGL compositions, and clean engineering for fast, accessible performance across every screen.',
+    capabilities: [
+      'Custom React & TypeScript architecture',
+      'Hardware-accelerated 3D & motion design',
+      'Structured SEO & accessible UI systems',
+    ],
+    serviceId: 'web-dev',
+    ctaLabel: 'Explore Web Development',
+    theme: 'ivory',
   },
   {
-    id: "app-dev",
-    number: "02",
-    title: "APP DEVELOPMENT",
-    subtitle: "BUILT FOR EVERY SCREEN.",
-    tagline: "Native & Cross-Platform Mobile Applications",
-    description: "Intuitive mobile applications for iOS and Android engineered with smooth gestures, secure cloud sync, and responsive user interfaces.",
-    technologies: ["React Native", "Flutter", "TypeScript", "Cloud Storage", "REST APIs"],
-    features: ["iOS & Android compatibility", "Fluid micro-interactions", "Offline-first capability", "Secure user authentication", "Push notification pipelines"],
-    metrics: "Smooth 60 FPS UX",
-    ctaText: "START APP PROJECT"
+    id: 'card-app',
+    index: '02',
+    category: 'Mobile Interface',
+    title: 'Native-Grade Mobile Apps',
+    subtitle: 'Cross-platform iOS and Android product engineering',
+    description:
+      'Focused mobile applications engineered for tactile responsiveness, secure authentication, real-time cloud synchronization, and calm visual hierarchy.',
+    capabilities: [
+      'iOS & Android unified product architecture',
+      'Fluid gesture choreography & offline sync',
+      'Secure API & payment infrastructure',
+    ],
+    serviceId: 'app-dev',
+    ctaLabel: 'Explore App Development',
+    theme: 'charcoal',
   },
   {
-    id: "ui-ux",
-    number: "03",
-    title: "UI / UX DESIGN",
-    subtitle: "PURPOSEFUL VISUAL SYSTEMS.",
-    tagline: "Human-Centered Interface Design",
-    description: "Elevated design language, user journey mapping, wireframing, high-fidelity prototypes, and comprehensive design systems tailored to your brand.",
-    technologies: ["Figma", "Design Systems", "Interactive Prototyping", "UX Research", "Typography"],
-    features: ["Editorial visual hierarchy", "High-fidelity clickable prototypes", "Comprehensive component libraries", "Accessibility-compliant contrast", "Design tokens & specs"],
-    metrics: "Refined Craft",
-    ctaText: "START DESIGN PROJECT"
+    id: 'card-ai',
+    index: '03',
+    category: 'AI Assistant Panel',
+    title: 'Intelligent AI Agents',
+    subtitle: 'Conversational interfaces & decision systems grounded in your data',
+    description:
+      'Purpose-built AI assistants and reasoning workflows integrated cleanly into your website or internal platform—answering domain queries, qualifying leads, and assisting operations.',
+    capabilities: [
+      'Custom Gemini & LLM API integration',
+      'Domain-grounded knowledge retrieval',
+      'Structured tool calling & action routing',
+    ],
+    serviceId: 'ai-solutions',
+    ctaLabel: 'Explore AI Agent Services',
+    theme: 'obsidian',
   },
   {
-    id: "automation",
-    number: "04",
-    title: "SOFTWARE AUTOMATION",
-    subtitle: "SYSTEMS THAT WORK EFFORTLESSLY.",
-    tagline: "Streamlined Workflows & API Pipelines",
-    description: "Intelligent software automations that connect tools, streamline repetitive business workflows, and eliminate manual friction across systems.",
-    technologies: ["Node.js", "Python", "Webhooks & APIs", "Workflow Orchestration", "Cloud Functions"],
-    features: ["Custom API integrations", "Automated data synchronization", "Event-triggered workflows", "Error handling & notifications", "Reliable execution"],
-    metrics: "Maximum Efficiency",
-    ctaText: "START AUTOMATION PROJECT"
+    id: 'card-automation',
+    index: '04',
+    category: 'Automation Workflow',
+    title: 'Connected Workflow Pipelines',
+    subtitle: 'Automated data routing across APIs, CRMs, and business tools',
+    description:
+      'Multi-step orchestration systems that eliminate manual handoffs by linking forms, databases, webhooks, and operational dashboards into reliable automated pipelines.',
+    capabilities: [
+      'Event-driven webhook & REST orchestration',
+      'CRM, database & notification pipelines',
+      'Error handling & deterministic audit trails',
+    ],
+    serviceId: 'automation',
+    ctaLabel: 'Explore Software Automation',
+    theme: 'cream',
   },
   {
-    id: "ai-solutions",
-    number: "05",
-    title: "AI SOLUTIONS",
-    subtitle: "INTELLIGENCE EMBEDDED IN SOFTWARE.",
-    tagline: "Custom AI Integration & Smart Capabilities",
-    description: "Modern AI-powered solutions, intelligent chat interfaces, predictive data utilities, and automated task assistants designed for modern applications.",
-    technologies: ["LLM Integration", "Gemini API", "Natural Language Processing", "Vector Embeddings", "Smart Workflows"],
-    features: ["Custom AI assistance", "Automated content generation", "Context-aware reasoning", "Fast API response times", "Secure prompt engineering"],
-    metrics: "Cognitive Velocity",
-    ctaText: "START AI PROJECT"
+    id: 'card-code',
+    index: '05',
+    category: 'Systems & Code',
+    title: 'Full-Stack Engineering',
+    subtitle: 'Clean modular TypeScript, Express APIs, and scalable architecture',
+    description:
+      'Maintainable, strongly typed codebases structured for long-term evolution—connecting frontend interfaces to dependable server routes, authentication, and data persistence.',
+    capabilities: [
+      'Strict TypeScript end-to-end contracts',
+      'REST API & authentication systems',
+      'Performance profiling & adaptive rendering',
+    ],
+    serviceId: 'web-dev',
+    ctaLabel: 'Discuss Architecture',
+    theme: 'charcoal',
   },
   {
-    id: "3d-motion",
-    number: "06",
-    title: "3D / MOTION DESIGN",
-    subtitle: "INTERACTIVE DIMENSIONS.",
-    tagline: "WebGL, Spatial Interactions & Cinematic Motion",
-    description: "Interactive 3D web environments, WebGL shaders, particle systems, and kinetic motion choreography that create unforgettable digital moments.",
-    technologies: ["Three.js", "WebGL", "GSAP ScrollTrigger", "GLSL Shaders", "3D Canvas"],
-    features: ["Real-time 3D rendering", "Cursor-reactive geometry", "Scroll-driven animations", "Hardware-accelerated performance", "Mobile fallback support"],
-    metrics: "Cinematic Fidelity",
-    ctaText: "START 3D PROJECT"
+    id: 'card-ui',
+    index: '06',
+    category: 'Spatial UI Deck',
+    title: 'Modular Design Systems',
+    subtitle: 'Typography, grid math, and tactile component libraries',
+    description:
+      'Cohesive component foundations defined by measured spacing, legible contrast, and reusable interaction tokens so digital products stay consistent as they grow.',
+    capabilities: [
+      'Editorial typography & scale grids',
+      'Accessible contrast & keyboard focus flows',
+      'Reusable interactive component specs',
+    ],
+    serviceId: 'web-dev',
+    ctaLabel: 'Explore Capabilities',
+    theme: 'ivory',
+  },
+];
+
+export const primaryServicesShowcase = [
+  {
+    id: 'web-dev',
+    number: '01',
+    title: 'Web Development',
+    visualLabel: 'Floating desktop website & browser interface',
+    shortDescription:
+      'Bespoke websites and full-stack web applications crafted with modern frameworks, clear typography, responsive grids, and interactive 3D presentation.',
+    deliverables: [
+      'Custom React, TypeScript & full-stack architecture',
+      'Interactive browser & spatial WebGL compositions',
+      'Responsive desktop, tablet, and mobile layouts',
+      'Technical performance & accessibility optimization',
+    ],
+    techStack: ['React', 'TypeScript', 'Three.js', 'Node.js', 'Tailwind CSS'],
+    startingFrom: 'From ₹20,000',
   },
   {
-    id: "ecommerce",
-    number: "07",
-    title: "E-COMMERCE",
-    subtitle: "MODERN COMMERCE EXPERIENCES.",
-    tagline: "High-Converting Digital Storefronts",
-    description: "Custom e-commerce platforms designed with frictionless checkout flows, interactive product showcases, and fast load times that drive conversions.",
-    technologies: ["Custom Storefronts", "Stripe Checkout", "Product Visualizers", "Inventory APIs"],
-    features: ["Frictionless checkout experience", "Interactive product showcases", "Secure payment gateway integration", "Mobile-first shopping UX", "Analytics readiness"],
-    metrics: "Conversion-Focused",
-    ctaText: "START STORE PROJECT"
+    id: 'app-dev',
+    number: '02',
+    title: 'App Development',
+    visualLabel: 'Multiple floating smartphone screens',
+    shortDescription:
+      'Native-quality iOS and Android applications engineered with intuitive gestures, secure accounts, real-time synchronization, and dependable cloud backends.',
+    deliverables: [
+      'Cross-platform iOS & Android application builds',
+      'Authentication, user roles & cloud data sync',
+      'Notification pipelines & payment integrations',
+      'App Store & Play Store deployment readiness',
+    ],
+    techStack: ['React Native', 'Flutter', 'TypeScript', 'REST APIs', 'Cloud Auth'],
+    startingFrom: 'From ₹60,000',
   },
   {
-    id: "seo-growth",
-    number: "08",
-    title: "SEO & DIGITAL GROWTH",
-    subtitle: "VISIBILITY WITH PRECISION.",
-    tagline: "Technical SEO & Search Optimization",
-    description: "Comprehensive search engine optimization, Core Web Vitals optimization, semantic structured data, and technical growth strategies.",
-    technologies: ["Core Web Vitals", "Semantic HTML5", "Structured Schema Data", "Sitemap Architecture", "Speed Optimization"],
-    features: ["Technical SEO auditing", "Core Web Vitals acceleration", "Structured metadata & JSON-LD", "Mobile friendliness compliance", "Keyword & search visibility"],
-    metrics: "Search Optimization",
-    ctaText: "START SEO PROJECT"
-  }
+    id: 'automation',
+    number: '03',
+    title: 'Software Automation',
+    visualLabel: 'Connected workflow nodes & animated data pathways',
+    shortDescription:
+      'Automated software workflows that connect your tools, synchronize databases, process incoming enquiries, and remove repetitive operational friction.',
+    deliverables: [
+      'Multi-step API & webhook workflow orchestration',
+      'CRM, lead capture & database synchronization',
+      'Automated reporting & notification pipelines',
+      'Fault-tolerant monitoring & error handling',
+    ],
+    techStack: ['Node.js', 'Python', 'n8n', 'Webhooks', 'REST APIs'],
+    startingFrom: 'From ₹25,000',
+  },
+  {
+    id: 'ai-solutions',
+    number: '04',
+    title: 'AI Agent Services',
+    visualLabel: 'Intelligent AI interface & floating conversational panels',
+    shortDescription:
+      'Custom AI assistants, conversational agents, and intelligent decision interfaces embedded directly into your digital products and customer workflows.',
+    deliverables: [
+      'Domain-specific AI assistants & chat interfaces',
+      'Gemini & modern LLM API integrations',
+      'Structured workflow triggers & smart triage',
+      'Server-side key security & response grounding',
+    ],
+    techStack: ['Gemini API', 'TypeScript', 'AI Agents', 'Prompt Systems', 'Node.js'],
+    startingFrom: 'Custom Scope',
+  },
+] as const;
+
+export const unavailableServicesList = [
+  {
+    id: '3d-motion',
+    title: '3D Motion',
+    note: 'Standalone bespoke 3D animation commissions are paused while current engineering capacity is prioritized.',
+  },
+  {
+    id: 'ecommerce',
+    title: 'E-commerce',
+    note: 'Dedicated multi-vendor and custom storefront packages are currently unavailable.',
+  },
+  {
+    id: 'seo-growth',
+    title: 'SEO & Growth',
+    note: 'Ongoing search marketing retainers and growth campaigns are not currently open for booking.',
+  },
 ];
 
 export const projectsData: ProjectItem[] = [
   {
-    id: "nexus-digital",
-    title: "NEXUS DIGITAL",
-    category: "Luxury Technology Website",
-    year: "2026",
-    client: "Nexus Digital Platform",
-    description: "A flagship digital presence crafted with high-contrast editorial typography, interactive WebGL geometry, and sub-second page performance.",
-    impact: "Elevated brand stature with interactive spatial web design.",
-    tags: ["React", "Three.js", "Tailwind CSS", "WebGL Shaders", "GSAP"],
+    id: 'atelier-web-concept',
+    title: 'Architectural Forum Web Concept',
+    category: 'Web Development',
+    conceptLabel: 'Demo Concept',
+    isDemoConcept: true,
+    year: '2026',
+    client: 'Internal Studio Demo Concept',
+    description:
+      'A demonstration concept exploring how editorial typography, generous ivory whitespace, and responsive browser geometry can elevate an architectural digital publication.',
+    impact:
+      'Built to demonstrate layout rhythm, sub-second static rendering, and balanced desktop-to-mobile typography.',
+    architectureNotes:
+      'Componentized React layout grid, semantic landmarks, responsive type scaling, and compositor-only scroll transitions.',
+    tags: ['Demo Concept', 'React', 'TypeScript', 'Editorial Grid'],
     stats: [
-      { label: "Performance", value: "60 FPS" },
-      { label: "Load Time", value: "<0.6s" },
-      { label: "Interaction", value: "Real-time" }
+      { label: 'Format', value: 'Desktop Browser' },
+      { label: 'Type', value: 'Demo Concept' },
+      { label: 'Focus', value: 'Web Architecture' },
     ],
-    accentColor: "#a855f7",
-    image: "https://images.unsplash.com/photo-1591799264318-7e6ef8ddb7ea?q=80&w=1200&auto=format&fit=crop",
-    imageAlt: "Nexus Digital - High-performance hardware motherboard with Intel processor and GeForce RTX graphics"
+    accentColor: '#F15A35',
+    image: '/src/assets/images/concept_web_architecture_1797253879875.jpg',
+    imageAlt: 'Demo concept of an editorial architectural web interface displayed on a matte charcoal desktop monitor',
+    deviceFrame: 'browser',
   },
   {
-    id: "aurora",
-    title: "AURORA",
-    category: "Interactive 3D Product Experience",
-    year: "2026",
-    client: "Aurora Spatial Labs",
-    description: "An interactive 3D product showcase allowing users to explore hardware architecture in real-time space with lighting and material customization.",
-    impact: "Immersive 3D interactive exploration across all modern devices.",
-    tags: ["Three.js", "WebGL", "Interactive 3D", "PBR Materials", "TypeScript"],
+    id: 'axion-mobile-concept',
+    title: 'Axion Telemetry Mobile Concept',
+    category: 'App Development',
+    conceptLabel: 'Demo Concept',
+    isDemoConcept: true,
+    year: '2026',
+    client: 'Internal Studio Demo Concept',
+    description:
+      'A mobile interface concept showcasing dark obsidian contrast paired with warm vermilion data curves for crisp readability in daily activity tracking.',
+    impact:
+      'Illustrates mobile screen hierarchy, thumb-zone ergonomics, and high-contrast tabular numeral presentation.',
+    architectureNotes:
+      'Designed around modular screen states, smooth spring transitions, and hardware-friendly dark OLED surfaces.',
+    tags: ['Demo Concept', 'Mobile UI', 'iOS & Android', 'Data Visualization'],
     stats: [
-      { label: "Rendering", value: "WebGL 2.0" },
-      { label: "Fidelity", value: "High-Res" },
-      { label: "Platform", value: "Universal" }
+      { label: 'Format', value: 'Mobile Device' },
+      { label: 'Type', value: 'Demo Concept' },
+      { label: 'Focus', value: 'Product UX' },
     ],
-    accentColor: "#38bdf8",
-    image: "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=1200&auto=format&fit=crop",
-    imageAlt: "Aurora - 3D spatial interactive network and cyber geometry matrix"
+    accentColor: '#B69A78',
+    image: '/src/assets/images/concept_mobile_product_1797253879702.jpg',
+    imageAlt: 'Demo concept of a precision brushed titanium smartphone displaying a minimalist activity curve interface',
+    deviceFrame: 'mobile',
   },
   {
-    id: "vision-ai",
-    title: "VISION AI",
-    category: "AI-Powered Digital Platform",
-    year: "2025",
-    client: "Vision AI Systems",
-    description: "An intelligent digital platform combining natural language interaction, smart automation pipelines, and a refined dark-mode dashboard interface.",
-    impact: "Unified AI-powered workflows in a clean, human-centered UI.",
-    tags: ["AI Solutions", "React", "Node.js", "REST APIs", "Modern UI/UX"],
+    id: 'nexus-glass-ai-concept',
+    title: 'Layered Intelligence Interface Concept',
+    category: 'AI Agent Services',
+    conceptLabel: 'Demo Concept',
+    isDemoConcept: true,
+    year: '2026',
+    client: 'Internal Studio Demo Concept',
+    description:
+      'An exhibition concept demonstrating multi-panel AI reasoning surfaces where structured summaries, operational metrics, and interactive controls sit in clear spatial depth.',
+    impact:
+      'Demonstrates how complex AI outputs can be presented calmly without visual clutter or confusing jargon.',
+    architectureNotes:
+      'Multi-pane glass aesthetic, structured JSON-to-UI rendering, and server-side LLM orchestration patterns.',
+    tags: ['Demo Concept', 'AI Interface', 'Spatial Layout', 'LLM Systems'],
     stats: [
-      { label: "Response", value: "<200ms" },
-      { label: "Architecture", value: "Serverless" },
-      { label: "Interface", value: "Adaptive" }
+      { label: 'Format', value: 'Spatial Panels' },
+      { label: 'Type', value: 'Demo Concept' },
+      { label: 'Focus', value: 'AI Experience' },
     ],
-    accentColor: "#ec4899",
-    image: "https://images.unsplash.com/photo-1551288049-bebda4e38f71?q=80&w=1200&auto=format&fit=crop",
-    imageAlt: "Vision AI - Intelligent multi-device SaaS productivity dashboard with glassmorphism UI"
+    accentColor: '#F15A35',
+    image: '/src/assets/images/concept_ai_interface_1797253885422.jpg',
+    imageAlt: 'Demo concept of suspended frosted glass and brushed bronze analytical panels in a gallery environment',
+    deviceFrame: 'spatial',
   },
   {
-    id: "synapse-os",
-    title: "SYNAPSE OS",
-    category: "Software Automation & Platform",
-    year: "2025",
-    client: "Synapse Software",
-    description: "A modern software ecosystem designed to automate multi-step business pipelines, manage data sync, and deliver real-time operational insights.",
-    impact: "Automated core workflows with high reliability and zero downtime.",
-    tags: ["Software Automation", "TypeScript", "Node.js", "Cloud APIs"],
+    id: 'modular-flow-concept',
+    title: 'Modular Pipeline Automation Concept',
+    category: 'Software Automation',
+    conceptLabel: 'Demo Concept',
+    isDemoConcept: true,
+    year: '2026',
+    client: 'Internal Studio Demo Concept',
+    description:
+      'A visual and technical blueprint concept showing how discrete services—capture, routing, and persistence—connect through deterministic data pathways.',
+    impact:
+      'Highlights clean separation of concerns between trigger nodes, API transformers, and notification dispatchers.',
+    architectureNotes:
+      'Event-driven Node.js workers, idempotent webhook receivers, and structured JSON state persistence.',
+    tags: ['Demo Concept', 'Automation', 'API Pipelines', 'Node.js'],
     stats: [
-      { label: "Reliability", value: "99.9%" },
-      { label: "Latency", value: "Sub-second" },
-      { label: "Scalability", value: "Cloud-native" }
+      { label: 'Format', value: 'Workflow System' },
+      { label: 'Type', value: 'Demo Concept' },
+      { label: 'Focus', value: 'Orchestration' },
     ],
-    accentColor: "#c084fc",
-    image: "https://images.unsplash.com/photo-1544197150-b99a580bb7a8?q=80&w=1200&auto=format&fit=crop",
-    imageAlt: "Synapse OS - Autonomous neural fiber orchestration and enterprise software pipelines"
-  }
+    accentColor: '#B69A78',
+    image: '/src/assets/images/concept_automation_system_1797253883513.jpg',
+    imageAlt: 'Demo concept of interconnected charcoal, ivory, and bronze modular hardware blocks linked by orange optical fibers',
+    deviceFrame: 'workflow',
+  },
 ];
 
 export const processSteps: ProcessStep[] = [
   {
-    number: "01",
-    title: "DISCOVER",
-    tagline: "Strategic Foundation",
-    description: "Understand the idea, audience and objectives. We map out the vision, technical requirements, and core digital strategy.",
-    deliverables: ["Project Blueprint", "Requirements Scope", "Technical Architecture"]
+    number: '01',
+    title: 'DISCOVER',
+    tagline: 'Understanding Objectives & Constraints',
+    description:
+      'We begin by clarifying your goals, audience, technical constraints, and existing tools—establishing a clear scope before writing a single line of code.',
+    deliverables: ['Scope Brief', 'Technical Audit', 'Feature Priorities'],
   },
   {
-    number: "02",
-    title: "DESIGN",
-    tagline: "Visual & Spatial Language",
-    description: "Create the visual language and experience. We craft the typography, interactive wireframes, 3D assets, and high-fidelity prototypes.",
-    deliverables: ["UI/UX Design System", "Interactive Prototypes", "Motion & 3D Concepts"]
+    number: '02',
+    title: 'STRATEGY',
+    tagline: 'Architecture & Technical Direction',
+    description:
+      'We define the system architecture, data flows, user journeys, and technology stack so every interface decision is backed by a dependable engineering plan.',
+    deliverables: ['System Blueprint', 'Information Architecture', 'Milestone Plan'],
   },
   {
-    number: "03",
-    title: "BUILD",
-    tagline: "Production Engineering",
-    description: "Develop the digital product with modern technology. We write clean, performant code, integrate APIs, and engineer responsive interactions.",
-    deliverables: ["Full-Stack Codebase", "Performance Tuning", "Cross-Platform Hardening"]
+    number: '03',
+    title: 'DESIGN',
+    tagline: 'Editorial Interface & Spatial Motion',
+    description:
+      'We craft the typography, color hierarchy, interactive prototypes, and 3D visual language—iterating on clarity, responsiveness, and tactile detail.',
+    deliverables: ['Visual Direction', 'Component System', 'Interactive Prototype'],
   },
   {
-    number: "04",
-    title: "LAUNCH",
-    tagline: "Deployment & Optimization",
-    description: "Test, optimize and launch the final experience. We perform quality assurance, verify performance across devices, and deploy to production.",
-    deliverables: ["Production Deployment", "Core Web Vitals Verification", "Final Handoff"]
-  }
+    number: '04',
+    title: 'DEVELOPMENT',
+    tagline: 'Full-Stack & Interactive Engineering',
+    description:
+      'We engineer the frontend, 3D WebGL experiences, backend routes, automation workflows, and AI integrations with clean TypeScript and strict performance discipline.',
+    deliverables: ['Production Codebase', 'API & AI Integration', 'Cross-Device Testing'],
+  },
+  {
+    number: '05',
+    title: 'DELIVERY',
+    tagline: 'Verification, Launch & Handover',
+    description:
+      'We verify accessibility, responsiveness, and runtime performance across desktop and mobile before deploying to production with documentation and post-launch support.',
+    deliverables: ['Production Deployment', 'Responsive QA', 'Documentation & Support'],
+  },
 ];
+
+// Preserved legacy export for backwards compatibility if referenced anywhere
+export const servicesData: ServiceItem[] = primaryServicesShowcase.map((s) => ({
+  id: s.id,
+  number: s.number,
+  title: s.title.toUpperCase(),
+  subtitle: s.visualLabel,
+  tagline: s.visualLabel,
+  description: s.shortDescription,
+  technologies: [...s.techStack],
+  features: [...s.deliverables],
+  metrics: s.startingFrom,
+  ctaText: `Explore ${s.title}`,
+}));
 
 export const whyChooseTNS = [
   {
-    number: "01",
-    title: "Design + Technology Fusion",
-    description: "We bridge the gap between creative visual artistry and robust, production-grade engineering."
+    number: '01',
+    title: 'Design & Engineering Together',
+    description:
+      'Visual craft and full-stack software architecture are developed side by side rather than handed off across disconnected teams.',
   },
   {
-    number: "02",
-    title: "Custom Craftsmanship",
-    description: "Every digital experience is built from first principles — no generic templates or shortcuts."
+    number: '02',
+    title: 'Bespoke Interactive Systems',
+    description:
+      'Interfaces, 3D product showcases, and automation pipelines are built cleanly for your exact product requirements.',
   },
   {
-    number: "03",
-    title: "Interactive 3D & Modern Motion",
-    description: "Subtle, purposeful animations and WebGL experiences that captivate users without sacrificing speed."
+    number: '03',
+    title: 'Direct Studio Collaboration',
+    description:
+      'Communicate directly with founder Mohammad Tameem Imran from initial discovery through production delivery.',
   },
-  {
-    number: "04",
-    title: "Direct Founder Collaboration",
-    description: "Work directly with founder Mohammad Tameem Imran for focused creative direction and clear communication."
-  }
 ];

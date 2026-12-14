@@ -1,121 +1,137 @@
-import React from 'react';
-import { X, ExternalLink, Sparkles, Code2, Layers, Cpu } from 'lucide-react';
+import React, { useEffect } from 'react';
+import { X, ArrowUpRight, Layers } from 'lucide-react';
 import { ProjectItem } from '../data/studioData';
-import { audio } from '../utils/audioSystem';
-import { ProjectVisualRenderer } from './project-visuals/ProjectVisualRenderer';
 
 interface ProjectModalProps {
   project: ProjectItem | null;
   onClose: () => void;
-  onOpenContact: () => void;
+  onOpenContact: (serviceCategory?: string) => void;
 }
 
-export const ProjectModal: React.FC<ProjectModalProps> = ({ project, onClose, onOpenContact }) => {
+export const ProjectModal: React.FC<ProjectModalProps> = ({
+  project,
+  onClose,
+  onOpenContact,
+}) => {
+  useEffect(() => {
+    if (!project) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [project, onClose]);
+
   if (!project) return null;
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 md:p-8 bg-black/85 backdrop-blur-2xl animate-in fade-in duration-300">
+    <div
+      className="fixed inset-0 z-[90] flex items-center justify-center p-4 sm:p-6 bg-[#0B0B0B]/75 overflow-y-auto"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="project-modal-title"
+    >
       <div
-        className="relative w-full max-w-4xl max-h-[90vh] overflow-y-auto bg-[#0a0a10] border border-white/10 rounded-2xl p-6 md:p-12 text-white shadow-[0_0_100px_rgba(0,0,0,0.9)]"
+        className="relative w-full max-w-4xl rounded-2xl bg-[#F5F1E9] text-[#171717] border border-[#171717]/15 shadow-2xl overflow-hidden my-auto max-h-[90vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
-        <button
-          onClick={() => {
-            audio.playClick();
-            onClose();
-          }}
-          className="absolute top-6 right-6 p-2 rounded-full border border-white/10 bg-white/5 hover:bg-white/10 text-neutral-400 hover:text-white transition-colors z-40"
-        >
-          <X className="w-5 h-5" />
-        </button>
-
-        <div className="space-y-8">
-          {/* Project Featured Image Banner */}
-          <div className="relative w-full aspect-[21/9] sm:aspect-[16/7] rounded-xl overflow-hidden border border-white/15 bg-black/60 shadow-2xl">
-            <ProjectVisualRenderer project={project} isModal={true} />
-            
-            <div className="absolute top-4 left-4 flex items-center gap-2 px-3 py-1 rounded-full bg-black/70 backdrop-blur-md border border-white/20 text-[10px] font-mono-code text-purple-300 uppercase tracking-widest pointer-events-none z-20">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              <span>LIVE ARCHITECTURE VISUAL</span>
-            </div>
-          </div>
-
-          {/* Header Tag */}
-          <div className="flex flex-wrap items-center gap-3 text-xs font-mono-code text-purple-400 uppercase tracking-widest">
+        {/* Top Bar */}
+        <div className="flex items-center justify-between px-6 sm:px-8 py-4 border-b border-[#171717]/10 bg-[#EAE3D8]">
+          <div className="flex items-center gap-2 text-xs font-mono-code text-[#57524A]">
+            <span className="text-[#F15A35] font-medium">{project.conceptLabel}</span>
+            <span aria-hidden="true">·</span>
             <span>{project.category}</span>
-            <span>&bull;</span>
+            <span aria-hidden="true">·</span>
             <span>{project.year}</span>
-            <span>&bull;</span>
-            <span>{project.client}</span>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close concept details"
+            className="p-2 rounded-lg text-[#4A453E] hover:text-[#171717] hover:bg-[#171717]/8 transition-colors cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Scrollable Content */}
+        <div className="overflow-y-auto p-6 sm:p-8 space-y-8">
+          <div className="rounded-xl overflow-hidden border border-[#171717]/12 bg-[#0B0B0B] aspect-[16/9]">
+            <img
+              src={project.image}
+              alt={project.imageAlt}
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-cover"
+            />
           </div>
 
-          <h2 className="text-3xl md:text-5xl font-cinzel font-light tracking-wide text-white">
-            {project.title}
-          </h2>
-
-          <p className="text-base md:text-lg text-neutral-300 leading-relaxed max-w-3xl">
-            {project.description}
-          </p>
-
-          {/* Key Metrics */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-6 rounded-xl bg-white/5 border border-white/10">
-            {project.stats.map((stat, idx) => (
-              <div key={idx} className="space-y-1">
-                <span className="text-[10px] font-mono-code text-neutral-400 uppercase tracking-widest block">
-                  {stat.label}
-                </span>
-                <span className="text-2xl md:text-3xl font-syne font-bold text-purple-200">
-                  {stat.value}
-                </span>
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-8">
+            <div className="md:col-span-7 space-y-4">
+              <h2
+                id="project-modal-title"
+                className="font-editorial text-3xl sm:text-4xl text-[#171717]"
+              >
+                {project.title}
+              </h2>
+              <p className="text-base text-[#35322D] leading-relaxed">
+                {project.description}
+              </p>
+              <div className="pt-2 space-y-2">
+                <p className="text-xs font-mono-code uppercase tracking-wider text-[#8A6F50]">
+                  Architecture Notes
+                </p>
+                <p className="text-sm text-[#4A453E] leading-relaxed">
+                  {project.architectureNotes}
+                </p>
               </div>
-            ))}
-          </div>
-
-          {/* Impact Statement */}
-          <div className="p-5 rounded-xl border border-purple-500/20 bg-purple-500/5 flex items-start gap-4">
-            <Sparkles className="w-5 h-5 text-purple-400 shrink-0 mt-0.5" />
-            <div>
-              <h4 className="text-xs font-mono-code text-purple-300 uppercase tracking-widest mb-1">
-                MEASURABLE BUSINESS & TECHNICAL IMPACT
-              </h4>
-              <p className="text-sm text-neutral-200">{project.impact}</p>
             </div>
-          </div>
 
-          {/* Tech Stack Chips */}
-          <div className="space-y-3">
-            <h4 className="text-xs font-mono-code text-neutral-400 uppercase tracking-widest flex items-center gap-2">
-              <Code2 className="w-3.5 h-3.5 text-purple-400" />
-              DEPLOYED TECHNOLOGIES & SHADERS
-            </h4>
-            <div className="flex flex-wrap gap-2">
-              {project.tags.map((tag, idx) => (
-                <span
-                  key={idx}
-                  className="px-3 py-1 rounded-full border border-white/10 bg-white/5 text-xs font-mono-code text-neutral-300"
+            <div className="md:col-span-5 space-y-6 bg-[#EAE3D8] p-6 rounded-xl border border-[#171717]/8">
+              <div className="space-y-3">
+                <p className="text-xs font-mono-code uppercase tracking-wider text-[#8A6F50]">
+                  Concept Classification
+                </p>
+                <div className="space-y-2.5 text-sm">
+                  {project.stats.map((st) => (
+                    <div
+                      key={st.label}
+                      className="flex items-center justify-between border-b border-[#171717]/10 pb-2 last:border-b-0 last:pb-0"
+                    >
+                      <span className="text-[#57524A]">{st.label}</span>
+                      <span className="font-mono-code font-medium text-[#171717]">
+                        {st.value}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <p className="text-xs font-mono-code uppercase tracking-wider text-[#8A6F50]">
+                  Purpose
+                </p>
+                <p className="text-xs text-[#4A453E] leading-relaxed">
+                  {project.impact}
+                </p>
+              </div>
+
+              <div className="pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const cat = project.category;
+                    onClose();
+                    onOpenContact(cat);
+                  }}
+                  className="w-full py-3 px-4 rounded-lg bg-[#171717] text-[#F5F1E9] hover:bg-[#F15A35] text-sm font-medium transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
                 >
-                  {tag}
-                </span>
-              ))}
+                  <Layers className="w-4 h-4" />
+                  <span>Enquire About Similar Build</span>
+                  <ArrowUpRight className="w-4 h-4" />
+                </button>
+              </div>
             </div>
-          </div>
-
-          {/* Footer Call to Action */}
-          <div className="pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="text-xs font-mono-code text-neutral-400">
-              Need a similar architecture for your organization?
-            </div>
-            <button
-              onClick={() => {
-                audio.playClick();
-                onClose();
-                onOpenContact();
-              }}
-              className="px-6 py-3 rounded-full bg-white text-black font-syne font-bold text-xs uppercase tracking-widest hover:bg-[#a855f7] hover:text-white transition-all flex items-center gap-2"
-            >
-              <span>COMMISSION SIMILAR PROJECT</span>
-              <ExternalLink className="w-3.5 h-3.5" />
-            </button>
           </div>
         </div>
       </div>
